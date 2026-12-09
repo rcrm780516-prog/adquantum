@@ -1,0 +1,67 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --color-ink: #0b0d12;
+  --color-panel: #12151c;
+  --color-line: #222734;
+  --color-muted: #8a93a6;
+  --color-brand: #7c5cff;
+  --color-brand-2: #22d3ee;
+}
+
+html, body, #root { height: 100%; }
+body { background: var(--color-ink); color: #f1f5f9; -webkit-font-smoothing: antialiased; }
+
+@utility card {
+  border-radius: 1rem;
+  border: 1px solid var(--color-line);
+  background: var(--color-panel);
+  padding: 1.25rem;
+}
+@utility label {
+  display: block;
+  margin-bottom: 0.375rem;
+  font-size: 0.75rem;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--color-muted);
+}
+@utility input {
+  width: 100%;
+  border-radius: 0.5rem;
+  border: 1px solid var(--color-line);
+  background: var(--color-ink);
+  padding: 0.625rem 0.75rem;
+  font-size: 0.875rem;
+  color: #f1f5f9;
+  outline: none;
+  &:focus { border-color: var(--color-brand); }
+  &::placeholder { color: #64748b; }
+}
+@utility btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: 0.5rem;
+  padding: 0.625rem 1rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  transition: background 0.15s, opacity 0.15s;
+  cursor: pointer;
+  &:disabled { opacity: 0.5; cursor: not-allowed; }
+}
+@utility btn-primary {
+  @apply btn;
+  background: var(--color-brand);
+  color: white;
+  &:hover:not(:disabled) { background: #6b4bf0; }
+}
+@utility btn-ghost {
+  @apply btn;
+  border: 1px solid var(--color-line);
+  color: #e2e8f0;
+  &:hover:not(:disabled) { background: rgb(255 255 255 / 0.05); }
+}

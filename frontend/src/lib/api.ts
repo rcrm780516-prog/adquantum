@@ -1,9 +1,24 @@
 import { ENV } from "./env";
 import { useSession } from "../store/session";
 import type {
-  BriefRequest, BriefResponse, CampaignsResponse, GenerateCreativesRequest, GenerateCreativesResponse,
-  LaunchGoogleRequest, LaunchGoogleResponse, LaunchMetaRequest, LaunchMetaResponse, Me,
-  OnboardingRequest, OnboardingResponse, UploadReferenceResponse,
+  AutoBriefRequest,
+  AutoBriefResponse,
+  BriefRequest,
+  BriefResponse,
+  CampaignsResponse,
+  GenerateCreativesRequest,
+  GenerateCreativesResponse,
+  GenerateSocialPostsRequest,
+  GenerateSocialPostsResponse,
+  LaunchMetaRequest,
+  LaunchMetaResponse,
+  Me,
+  MetaCityMatch,
+  OnboardingRequest,
+  OnboardingResponse,
+  ResearchCompetitorsResponse,
+  SocialPost,
+  UploadReferenceResponse,
 } from "../types/api";
 
 export class HttpError extends Error {
@@ -31,20 +46,32 @@ async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (res.status === 401) useSession.getState().logout();
   if (!res.ok) {
     const body = await res.json().catch(() => null);
-    const detail = typeof body?.detail === "string" ? body.detail : JSON.stringify(body?.detail ?? res.statusText);
+    const detail =
+      typeof body?.detail === "string"
+        ? body.detail
+        : typeof body?.detail?.message === "string"
+          ? body.detail.message
+          : JSON.stringify(body?.detail ?? res.statusText);
     throw new HttpError(res.status, detail);
   }
   return res.json() as Promise<T>;
 }
 
 const post = <T>(path: string, body: unknown) => apiFetch<T>(path, { method: "POST", body: JSON.stringify(body) });
+const patch = <T>(path: string, body: unknown) => apiFetch<T>(path, { method: "PATCH", body: JSON.stringify(body) });
+const del = <T>(path: string) => apiFetch<T>(path, { method: "DELETE" });
 
 export const api = {
   googleLoginUrl: () => `${ENV.API_URL}/auth/google`,
   health: () => apiFetch<{ status: string; version: string }>("/"),
   me: () => apiFetch<Me>("/auth/me"),
   onboarding: (b: OnboardingRequest) => post<OnboardingResponse>("/api/clients/onboarding", b),
+  autoGenerateBrief: (b: AutoBriefRequest) => post<AutoBriefResponse>("/api/brief/auto-generate", b),
   processBrief: (b: BriefRequest) => post<BriefResponse>("/api/brief/process", b),
+  researchCompetitors: (b: { query: string; niche?: string; country?: string; min_days_active?: number }) =>
+    post<ResearchCompetitorsResponse>("/api/intelligence/research", b),
+  searchMetaCities: (q: string, country = "MX") =>
+    apiFetch<{ cities: MetaCityMatch[] }>(`/api/meta/cities?q=${encodeURIComponent(q)}&country=${encodeURIComponent(country)}`),
   uploadReference: (file: File) => {
     const fd = new FormData();
     fd.append("file", file);
@@ -52,13 +79,23 @@ export const api = {
   },
   generateCreatives: (b: GenerateCreativesRequest) => post<GenerateCreativesResponse>("/api/creatives/generate", b),
   launchMeta: (b: LaunchMetaRequest) => post<LaunchMetaResponse>("/api/campaigns/meta/launch", b),
-  launchGoogle: (b: LaunchGoogleRequest) => post<LaunchGoogleResponse>("/api/campaigns/google/launch", b),
   campaigns: () => apiFetch<CampaignsResponse>("/api/campaigns"),
+  syncCampaign: (id: string) => post<{ campaign_id: string }>(`/api/campaigns/${id}/sync`, {}),
+  toggleCampaignStatus: (id: string, status: "ACTIVE" | "PAUSED", sync_remote = true) =>
+    patch<{ campaign_id: string; status: string }>(`/api/campaigns/${id}/status`, { status, sync_remote }),
+  proposeSwap: (id: string) => post<{ proposal_id: string; status: string }>(`/api/campaigns/${id}/swap/propose`, {}),
+  generateSocialPosts: (b: GenerateSocialPostsRequest) => post<GenerateSocialPostsResponse>("/api/social/generate", b),
+  listSocialPosts: () => apiFetch<{ posts: SocialPost[]; total: number }>("/api/social/posts"),
+  saveSocialPost: (b: Partial<SocialPost> & { topic: string; caption: string }) => post<SocialPost>("/api/social/posts", b),
+  publishSocialPost: (id: string, b: { page_id?: string; scheduled_for?: string; include_hashtags?: boolean }) =>
+    post<SocialPost>(`/api/social/posts/${id}/publish`, b),
+  deleteSocialPost: (id: string) => del<{ deleted: boolean; id: string }>(`/api/social/posts/${id}`),
 };
 
 export const queryKeys = {
   me: ["me"] as const,
   campaigns: ["campaigns"] as const,
+  socialPosts: ["socialPosts"] as const,
   health: ["health"] as const,
 };
 

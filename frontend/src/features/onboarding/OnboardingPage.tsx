@@ -6,28 +6,33 @@ import { useSession } from "../../store/session";
 import { ErrorBox, Field, PageHeader, Spinner } from "../../components/ui";
 
 const NICHES = [
-  ["medico", "Médico / especialista"],
-  ["dermatologia", "Dermatología"],
-  ["estetica", "Medicina estética"],
-  ["dental", "Dental"],
+  ["traumatología", "Traumatología y Ortopedia"],
+  ["dermatología", "Dermatología / Medicina estética"],
+  ["odontología", "Odontología / Clínica dental"],
+  ["pediatría", "Pediatría"],
+  ["otorrinolaringología", "Otorrinolaringología"],
+  ["urología", "Urología"],
+  ["medicina_general", "Medicina general / Clínica"],
   ["spa", "Spa y bienestar"],
-  ["restaurante", "Restaurante"],
-  ["turismo", "Turismo"],
-  ["real_estate", "Inmobiliaria"],
-  ["general", "Otro"],
+  ["real_estate", "Inmobiliaria / Bienes raíces"],
+  ["ecommerce", "Tienda online / Ecommerce"],
+  ["general", "Otro negocio local"],
 ];
 
 export default function OnboardingPage() {
   const me = useSession((s) => s.me);
   const qc = useQueryClient();
   const nav = useNavigate();
+
+  const existingMetaAcc = me?.ad_accounts?.find((a) => a.platform === "META")?.account_id ?? "";
   const [form, setForm] = useState({
     niche: me?.niche ?? "",
     business_name: me?.business_name ?? "",
     city: me?.city ?? "",
-    country: "MX",
-    meta_ad_account_id: "",
-    google_ads_customer_id: "",
+    country: me?.country ?? "MX",
+    whatsapp_number: me?.whatsapp_number ?? "",
+    meta_page_id: me?.meta_page_id ?? "",
+    meta_ad_account_id: existingMetaAcc,
   });
   const set = (k: keyof typeof form) => (e: { target: { value: string } }) => setForm((f) => ({ ...f, [k]: e.target.value }));
 
@@ -35,12 +40,14 @@ export default function OnboardingPage() {
     mutationFn: () =>
       api.onboarding({
         ...form,
+        whatsapp_number: form.whatsapp_number || undefined,
+        meta_page_id: form.meta_page_id || undefined,
         meta_ad_account_id: form.meta_ad_account_id || undefined,
-        google_ads_customer_id: form.google_ads_customer_id || undefined,
+        auto_verify_meta: Boolean(form.meta_ad_account_id),
       }),
     onSuccess: async () => {
       await qc.invalidateQueries({ queryKey: queryKeys.me });
-      nav("/dashboard");
+      nav("/brief");
     },
   });
 
@@ -51,35 +58,48 @@ export default function OnboardingPage() {
 
   return (
     <>
-      <PageHeader title="Perfil y cuentas publicitarias" subtitle="Esto personaliza la estrategia y conecta tus cuentas de anuncios." />
+      <PageHeader
+        title="Perfil del negocio y cuenta Meta Ads"
+        subtitle="Conecta tu información una sola vez para personalizar tu segmentación automática, Click-to-WhatsApp y publicaciones orgánicas."
+      />
       <form onSubmit={submit} className="card grid max-w-2xl gap-5 md:grid-cols-2">
-        <Field label="Giro del negocio">
+        <Field label="Giro / Especialidad">
           <select className="input" value={form.niche} onChange={set("niche")} required>
-            <option value="" disabled>Selecciona…</option>
-            {NICHES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+            <option value="" disabled>
+              Selecciona…
+            </option>
+            {NICHES.map(([v, l]) => (
+              <option key={v} value={v}>
+                {l}
+              </option>
+            ))}
           </select>
         </Field>
-        <Field label="Nombre del negocio">
-          <input className="input" value={form.business_name} onChange={set("business_name")} required placeholder="Clínica Ejemplo" />
+        <Field label="Nombre del negocio o especialista">
+          <input className="input" value={form.business_name} onChange={set("business_name")} required placeholder="Dra. Karla Verdugo" />
         </Field>
-        <Field label="Ciudad">
-          <input className="input" value={form.city} onChange={set("city")} required placeholder="Cancún" />
+        <Field label="Ciudad principal">
+          <input className="input" value={form.city} onChange={set("city")} required placeholder="Mazatlán" />
         </Field>
         <Field label="País">
           <input className="input" value={form.country} onChange={set("country")} maxLength={2} />
         </Field>
-        <Field label="ID cuenta Meta Ads" hint="Con o sin el prefijo act_">
-          <input className="input" value={form.meta_ad_account_id} onChange={set("meta_ad_account_id")} placeholder="act_1234567890" />
+        <Field label="WhatsApp para citas" hint="Incluye código de país (ej. 5216692131648)">
+          <input className="input" value={form.whatsapp_number} onChange={set("whatsapp_number")} placeholder="5216692131648" />
         </Field>
-        <Field label="ID cliente Google Ads" hint="Formato 123-456-7890">
-          <input className="input" value={form.google_ads_customer_id} onChange={set("google_ads_customer_id")} placeholder="123-456-7890" />
+        <Field label="ID de Página de Facebook" hint="Usado en tus anuncios y publicaciones IA">
+          <input className="input" value={form.meta_page_id} onChange={set("meta_page_id")} placeholder="581025721767019" />
         </Field>
+        <div className="md:col-span-2">
+          <Field label="ID cuenta publicitaria Meta Ads" hint="Con o sin el prefijo act_ (Virtuoso verifica el acceso automáticamente)">
+            <input className="input" value={form.meta_ad_account_id} onChange={set("meta_ad_account_id")} placeholder="act_3198067140394941" />
+          </Field>
+        </div>
         <div className="md:col-span-2 space-y-3">
           <ErrorBox error={save.error} />
           <button className="btn-primary" disabled={save.isPending}>
-            {save.isPending ? <Spinner label="Guardando…" /> : "Guardar y continuar"}
+            {save.isPending ? <Spinner label="Guardando perfil…" /> : "Guardar y crear mi estrategia IA →"}
           </button>
-          <p className="text-xs text-muted">Virtuoso verifica el acceso a cada cuenta antes de lanzar campañas reales.</p>
         </div>
       </form>
     </>

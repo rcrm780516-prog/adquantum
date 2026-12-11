@@ -303,6 +303,97 @@ def search_meta_cities_endpoint(
         return {"cities": [], "error": str(exc)}
 
 
+@app.get("/api/geo/search", tags=["meta"])
+def search_geo_locations_endpoint(
+    q: str,
+    country: Optional[str] = None,
+    client: Client = Depends(get_current_client),
+):
+    """
+    Geocodificador unificado para el mapa interactivo de Ads Quantum:
+    busca países, ciudades y colonias/barrios con latitud/longitud exacta (OpenStreetMap Nominatim)
+    y enriquece ciudades con su Meta City Key cuando aplica.
+    """
+    import requests as _req
+
+    query = (q or "").strip()
+    if len(query) < 2:
+        return {"locations": []}
+
+    params: dict = {
+        "q": query,
+        "format": "json",
+        "addressdetails": 1,
+        "limit": 6,
+        "accept-language": "es",
+    }
+    if country and len(country.strip()) == 2:
+        params["countrycodes"] = country.strip().lower()
+
+    results: list[dict] = []
+    try:
+        resp = _req.get(
+            "https://nominatim.openstreetmap.org/search",
+            params=params,
+            headers={"User-Agent": "AdsQuantum-Virtuoso/3.4 (+https://virtuosomkt.com)"},
+            timeout=10,
+        )
+        if resp.status_code == 200:
+            for item in resp.json():
+                addr = item.get("address") or {}
+                cc = str(addr.get("country_code") or country or "MX").upper()
+                addresstype = str(item.get("addresstype") or item.get("type") or "").lower()
+                if addresstype in {"country"}:
+                    kind = "country"
+                elif addresstype in {"suburb", "neighbourhood", "quarter", "residential", "borough", "city_district", "postcode"}:
+                    kind = "colonia"
+                else:
+                    kind = "city"
+
+                short_name = (
+                    addr.get("suburb")
+                    or addr.get("neighbourhood")
+                    or addr.get("city")
+                    or addr.get("town")
+                    or addr.get("municipality")
+                    or addr.get("state")
+                    or item.get("name")
+                    or query
+                )
+                city_part = addr.get("city") or addr.get("town") or addr.get("municipality") or ""
+                state_part = addr.get("state") or ""
+                country_part = addr.get("country") or ""
+                label_parts = [p for p in dict.fromkeys([short_name, city_part, state_part, country_part]) if p]
+                results.append(
+                    {
+                        "id": f"geo_{item.get('place_id')}",
+                        "name": short_name,
+                        "label": ", ".join(label_parts[:3]) or item.get("display_name", query),
+                        "kind": kind,
+                        "country_code": cc,
+                        "latitude": float(item["lat"]),
+                        "longitude": float(item["lon"]),
+                        "default_radius_km": 5 if kind == "colonia" else 20,
+                        "city_key": None,
+                    }
+                )
+    except Exception as exc:
+        logger.warning("Error consultando Nominatim para '%s': %s", query, exc)
+
+    # Enriquecer primer resultado tipo ciudad con city_key oficial de Meta si está disponible
+    if results and results[0]["kind"] == "city":
+        try:
+            from modules.meta_trader import search_meta_cities
+
+            meta_matches = search_meta_cities(query=results[0]["name"], country_code=results[0]["country_code"], limit=2)
+            if meta_matches:
+                results[0]["city_key"] = meta_matches[0]["key"]
+        except Exception:
+            pass
+
+    return {"locations": results}
+
+
 @app.get("/app", include_in_schema=False)
 def command_center_ui():
     index_path = STATIC_DIR / "index.html"
@@ -1038,13 +1129,18 @@ class LaunchMetaRequest(BaseModel):
     body_text: str
     destination_url: str = "https://api.whatsapp.com/send"
     destination_type: Optional[str] = None           # "WHATSAPP" | "WEBSITE" | auto-detectado por URL
+    campaign_goal: Optional[str] = None              # "WHATSAPP" | "LEADS" | "ENGAGEMENT" | "AWARENESS" | "REACH" | "TRAFFIC" | "SALES"
     whatsapp_phone_number: Optional[str] = None
     page_id: Optional[str] = None
     instagram_user_id: Optional[str] = None
+    geo_scope: str = "LOCAL"                         # "LOCAL" | "NATIONAL" | "INTERNATIONAL"
+    countries: list[str] = Field(default_factory=list)
+    custom_locations: list[dict] = Field(default_factory=list)  # [{latitude, longitude, radius, name}]
     city_key: Optional[str] = None                   # e.g. "1535012" (Mazatlán)
     city_radius_km: int = Field(default=20, ge=17, le=80)
     age_min: int = Field(default=25, ge=18, le=65)
     age_max: int = Field(default=65, ge=18, le=65)
+    genders: list[int] = Field(default_factory=lambda: [1, 2])
     call_to_action: Optional[str] = None
     objective: Optional[str] = None
     optimization_goal: Optional[str] = None
@@ -1116,14 +1212,33 @@ def launch_meta(
     bm = get_niche_benchmark(client.niche)
 
     dest_url_lower = (req.destination_url or "").lower()
+    goal_key = (req.campaign_goal or "").strip().upper()
     if req.destination_type:
         is_whatsapp = req.destination_type.strip().upper() == "WHATSAPP"
+    elif goal_key in {"WHATSAPP", "ENGAGEMENT"}:
+        is_whatsapp = True
+    elif goal_key in {"AWARENESS", "REACH", "TRAFFIC", "SALES"}:
+        is_whatsapp = False
     else:
         is_whatsapp = ("whatsapp.com" in dest_url_lower) or ("wa.me/" in dest_url_lower)
 
-    objective = req.objective or ("OUTCOME_ENGAGEMENT" if is_whatsapp else "OUTCOME_LEADS")
-    opt_goal = req.optimization_goal or ("CONVERSATIONS" if is_whatsapp else "LEAD_GENERATION")
-    cta = req.call_to_action or ("WHATSAPP_MESSAGE" if is_whatsapp else "LEARN_MORE")
+    goal_map = {
+        "WHATSAPP": ("OUTCOME_ENGAGEMENT", "CONVERSATIONS", "WHATSAPP_MESSAGE"),
+        "ENGAGEMENT": ("OUTCOME_ENGAGEMENT", "CONVERSATIONS" if is_whatsapp else "POST_ENGAGEMENT", "WHATSAPP_MESSAGE" if is_whatsapp else "LEARN_MORE"),
+        "LEADS": ("OUTCOME_LEADS", "LEAD_GENERATION", "LEARN_MORE"),
+        "AWARENESS": ("OUTCOME_AWARENESS", "AD_RECALL_LIFT", "LEARN_MORE"),
+        "REACH": ("OUTCOME_AWARENESS", "REACH", "LEARN_MORE"),
+        "TRAFFIC": ("OUTCOME_TRAFFIC", "LINK_CLICKS", "LEARN_MORE"),
+        "SALES": ("OUTCOME_SALES", "OFFSITE_CONVERSIONS", "SHOP_NOW"),
+    }
+    mapped_obj, mapped_opt, mapped_cta = goal_map.get(
+        goal_key,
+        ("OUTCOME_ENGAGEMENT" if is_whatsapp else "OUTCOME_LEADS", "CONVERSATIONS" if is_whatsapp else "LEAD_GENERATION", "WHATSAPP_MESSAGE" if is_whatsapp else "LEARN_MORE"),
+    )
+
+    objective = req.objective or mapped_obj
+    opt_goal = req.optimization_goal or mapped_opt
+    cta = req.call_to_action or mapped_cta
 
     promoted_object: Optional[dict] = None
     if is_whatsapp:
@@ -1132,8 +1247,13 @@ def launch_meta(
         if wa_num:
             promoted_object["whatsapp_phone_number"] = wa_num
 
+    scope = (req.geo_scope or "LOCAL").strip().upper()
+    custom_locs = req.custom_locations if scope == "LOCAL" and req.custom_locations else None
     cities = None
-    if req.city_key and req.city_key.strip():
+    countries_list = None
+    if scope in {"NATIONAL", "INTERNATIONAL"}:
+        countries_list = [c.strip().upper() for c in req.countries if c.strip()] or [country]
+    elif not custom_locs and req.city_key and req.city_key.strip():
         cities = [
             {
                 "key": req.city_key.strip(),
@@ -1141,6 +1261,8 @@ def launch_meta(
                 "distance_unit": "kilometer",
             }
         ]
+    elif not custom_locs and req.countries:
+        countries_list = [c.strip().upper() for c in req.countries if c.strip()]
 
     try:
         campaign_id = create_campaign(
@@ -1161,13 +1283,16 @@ def launch_meta(
                 campaign_id=campaign_id,
                 name=f"{req.name} · AdSet 1",
                 target_geo_country=country,
+                target_geo_countries=countries_list,
                 target_geo_cities=cities,
+                target_custom_locations=custom_locs,
                 optimization_goal=opt_goal,
                 destination_type="WHATSAPP" if is_whatsapp else None,
                 promoted_object=promoted_object,
                 bid_cap_cents=bid_cap_cents,
                 age_min=req.age_min,
                 age_max=req.age_max,
+                genders=req.genders or [1, 2],
                 special_ad_categories=special_cats,
             ),
             ad_account_id=account.account_id,

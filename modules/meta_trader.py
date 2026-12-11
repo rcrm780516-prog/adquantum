@@ -52,11 +52,13 @@ class CampaignConfig(BaseModel):
 
 
 class AdSetConfig(BaseModel):
-    """Configuración del Ad Set (soporta Leads, Web y Click-to-WhatsApp)."""
+    """Configuración del Ad Set (soporta Leads, Web, Click-to-WhatsApp, Colonias/Pins y Multi-País)."""
     campaign_id: str
     name: str
     target_geo_country: str = "MX"
+    target_geo_countries: Optional[list[str]] = None
     target_geo_cities: Optional[list[dict]] = None
+    target_custom_locations: Optional[list[dict]] = None
     optimization_goal: str = "LEAD_GENERATION"
     billing_event: str = "IMPRESSIONS"
     destination_type: Optional[str] = None         # e.g. "WHATSAPP" | "WEBSITE"
@@ -307,8 +309,21 @@ def create_ad_set(
     """Crea un Ad Set respetando país, ciudades y restricciones de Special Ad Categories."""
     acc = _resolve_ad_account_id(ad_account_id)
 
-    # Si hay ciudades específicas (ej. Mazatlán), usar solo ciudades (Meta exige radio >= 17 km o >= 10 mi)
-    if config.target_geo_cities:
+    # Prioridad geográfica: 1) Colonias/Pines exactos (custom_locations), 2) Ciudades, 3) Países (Nacional/Internacional)
+    if config.target_custom_locations:
+        normalized_pins = []
+        for pin in config.target_custom_locations:
+            normalized_pins.append(
+                {
+                    "latitude": float(pin["latitude"]),
+                    "longitude": float(pin["longitude"]),
+                    "radius": max(1, min(80, int(pin.get("radius", 5)))),
+                    "distance_unit": pin.get("distance_unit", "kilometer"),
+                    **({"name": str(pin["name"])[:100]} if pin.get("name") else {}),
+                }
+            )
+        geo_locations: dict = {"custom_locations": normalized_pins}
+    elif config.target_geo_cities:
         normalized_cities = []
         for city in config.target_geo_cities:
             c = dict(city)
@@ -317,7 +332,9 @@ def create_ad_set(
                 min_r = 17 if unit == "kilometer" else 10
                 c["radius"] = max(min_r, int(c["radius"]))
             normalized_cities.append(c)
-        geo_locations: dict = {"cities": normalized_cities}
+        geo_locations = {"cities": normalized_cities}
+    elif config.target_geo_countries:
+        geo_locations = {"countries": [c.strip().upper() for c in config.target_geo_countries if c.strip()]}
     else:
         geo_locations = {"countries": [config.target_geo_country.upper()]}
 

@@ -10,6 +10,7 @@ import type {
   GenerateCreativesResponse,
   GenerateSocialPostsRequest,
   GenerateSocialPostsResponse,
+  GeoLocationResult,
   LaunchMetaRequest,
   LaunchMetaResponse,
   Me,
@@ -79,6 +80,10 @@ export const api = {
     post<ResearchCompetitorsResponse>("/api/intelligence/research", b),
   searchMetaCities: (q: string, country = "MX") =>
     apiFetch<{ cities: MetaCityMatch[] }>(`/api/meta/cities?q=${encodeURIComponent(q)}&country=${encodeURIComponent(country)}`),
+  searchGeoLocations: (q: string, country?: string) =>
+    apiFetch<{ locations: GeoLocationResult[] }>(
+      `/api/geo/search?q=${encodeURIComponent(q)}${country ? `&country=${encodeURIComponent(country)}` : ""}`,
+    ),
   uploadReference: (file: File) => {
     const fd = new FormData();
     fd.append("file", file);

@@ -4,10 +4,8 @@ import { useSession } from "../store/session";
 
 const NAV = [
   { to: "/dashboard", label: "Dashboard" },
-  { to: "/brief", label: "1 · Estrategia IA" },
-  { to: "/creatives", label: "2 · Creativos IA" },
-  { to: "/launch", label: "3 · Lanzar Meta" },
-  { to: "/content", label: "4 · Publicaciones IA" },
+  { to: "/brief", label: "✨ Crear campaña" },
+  { to: "/content", label: "📲 Publicaciones IA" },
   { to: "/onboarding", label: "Perfil y cuentas" },
   { to: "/infra", label: "Infraestructura" },
 ];

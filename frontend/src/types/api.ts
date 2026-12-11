@@ -208,6 +208,18 @@ export interface MetaCityMatch {
   country_code?: string;
 }
 
+export interface GeoLocationResult {
+  id: string;
+  name: string;
+  label: string;
+  kind: "colonia" | "city" | "country";
+  country_code: string;
+  latitude: number;
+  longitude: number;
+  default_radius_km: number;
+  city_key?: string | null;
+}
+
 export interface UploadReferenceResponse {
   filename: string;
   image_b64: string;
@@ -238,13 +250,18 @@ export interface LaunchMetaRequest {
   body_text: string;
   destination_url: string;
   destination_type?: "WHATSAPP" | "WEBSITE";
+  campaign_goal?: string;
   whatsapp_phone_number?: string;
   page_id: string;
   instagram_user_id?: string;
+  geo_scope?: "LOCAL" | "NATIONAL" | "INTERNATIONAL";
+  countries?: string[];
+  custom_locations?: { latitude: number; longitude: number; radius: number; distance_unit?: string; name?: string }[];
   city_key?: string;
   city_radius_km?: number;
   age_min?: number;
   age_max?: number;
+  genders?: number[];
   special_ad_categories?: string[];
   image_b64?: string;
   image_prompt_used?: string;

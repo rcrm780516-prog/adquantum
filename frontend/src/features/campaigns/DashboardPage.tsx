@@ -8,6 +8,13 @@ import { Badge, ErrorBox, PageHeader, Spinner, Stat } from "../../components/ui"
 const usd = (n: number | null | undefined) => (n == null ? "—" : `$${n.toLocaleString("es-MX", { maximumFractionDigits: 2 })}`);
 const num = (n: number | null | undefined, d = 2) => (n == null ? "—" : n.toFixed(d));
 
+const QUICK_GOALS = [
+  { goal: "WHATSAPP", icon: "💬", title: "Mensajes WhatsApp", sub: "Citas y ventas directas por chat" },
+  { goal: "LEADS", icon: "🎯", title: "Clientes potenciales", sub: "Prospectos calificados en tu zona" },
+  { goal: "AWARENESS", icon: "📣", title: "Reconocimiento", sub: "Haz visible tu marca en tu ciudad" },
+  { goal: "REACH", icon: "📡", title: "Alcance máximo", sub: "Llega a miles de personas cerca de ti" },
+];
+
 export default function DashboardPage() {
   const me = useSession((s) => s.me);
   const qc = useQueryClient();
@@ -55,27 +62,46 @@ export default function DashboardPage() {
     <>
       <PageHeader
         title={`Hola, ${me?.name?.split(" ")[0] ?? ""}`}
-        subtitle={me?.business_name ? `${me.business_name} · ${me.city ?? "Meta Ads"}` : "Tu motor autónomo de Meta Ads y publicaciones con IA."}
+        subtitle={me?.business_name ? `${me.business_name} · ${me.city ?? "Meta Ads"}` : "Crea tu campaña en 5 clics con IA predictiva y mapa geográfico."}
         action={
           <div className="flex flex-wrap gap-2">
             <Link to="/content" className="btn-ghost">
-              ✨ Publicaciones IA
+              📲 Publicaciones IA
             </Link>
             <Link to="/brief" className="btn-primary">
-              + Nueva campaña Meta
+              ✨ Crear campaña
             </Link>
           </div>
         }
       />
 
-      {!me?.niche && (
-        <div className="card mb-6 flex flex-wrap items-center justify-between gap-3 border-brand/40">
-          <p className="text-sm">Conecta tu cuenta Meta Ads y tu Página de Facebook para lanzar campañas y publicar automáticamente.</p>
-          <Link to="/onboarding" className="btn-primary">
-            Configurar perfil Meta
-          </Link>
+      {/* Panel de inicio rápido: 1 clic por objetivo */}
+      <div className="card mb-6 space-y-3 border-brand/30">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div className="text-sm font-semibold text-white">Crear campaña en 5 clics · Elige tu objetivo</div>
+            <p className="text-xs text-muted">Ads Quantum selecciona automáticamente intereses, edades, sexo y mapa de tu zona.</p>
+          </div>
+          {!me?.niche && (
+            <Link to="/onboarding" className="text-xs text-brand hover:underline">
+              Conectar cuenta Meta Ads →
+            </Link>
+          )}
         </div>
-      )}
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {QUICK_GOALS.map((g) => (
+            <Link
+              key={g.goal}
+              to={`/brief?goal=${g.goal}`}
+              className="rounded-xl border border-line bg-ink/70 p-3.5 transition hover:border-brand hover:bg-brand/10"
+            >
+              <div className="text-xl">{g.icon}</div>
+              <div className="mt-1.5 text-sm font-semibold text-white">{g.title}</div>
+              <div className="mt-0.5 text-xs text-muted">{g.sub}</div>
+            </Link>
+          ))}
+        </div>
+      </div>
 
       {notice && (
         <div className="mb-4 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-4 py-2.5 text-sm text-emerald-300">
@@ -89,12 +115,12 @@ export default function DashboardPage() {
       <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Stat label="Campañas Meta" value={q.data?.total ?? "—"} />
         <Stat label="Inversión total" value={usd(spend)} />
-        <Stat label="Leads / Conversaciones" value={leads} />
+        <Stat label="Leads / Mensajes" value={leads} />
         <Stat label="CPL promedio" value={cpl == null ? "—" : usd(cpl)} />
       </div>
 
       <div className="card overflow-hidden p-0">
-        <div className="border-b border-line px-5 py-4 text-sm font-semibold">Campañas Meta Ads</div>
+        <div className="border-b border-line px-5 py-4 text-sm font-semibold">Tus campañas Meta Ads</div>
         {q.isLoading && (
           <div className="p-5 text-sm text-muted">
             <Spinner label="Cargando…" />
@@ -107,9 +133,9 @@ export default function DashboardPage() {
         )}
         {q.isSuccess && rows.length === 0 && (
           <div className="p-10 text-center text-sm text-muted">
-            Aún no hay campañas.{" "}
+            Aún no hay campañas creadas.{" "}
             <Link to="/brief" className="text-brand hover:underline">
-              Crea tu primera estrategia automática en 1 frase
+              Haz clic aquí para crear tu primera campaña en 5 pasos
             </Link>
             .
           </div>

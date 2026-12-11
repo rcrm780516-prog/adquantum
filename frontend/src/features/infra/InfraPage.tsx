@@ -12,7 +12,7 @@ const STATUS: Record<Status, { cls: string; label: string }> = {
 
 const METHOD: Record<string, string> = {
   GET: "bg-brand-2/15 text-brand-2",
-  POST: "bg-brand/20 text-violet-300",
+  POST: "bg-brand/20 text-brand",
   PATCH: "bg-amber-500/20 text-amber-300",
   DELETE: "bg-red-500/20 text-red-300",
 };

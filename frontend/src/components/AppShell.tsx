@@ -12,14 +12,14 @@ const NAV = [
   { to: "/infra", label: "Infraestructura" },
 ];
 
-export function Logo() {
+export function Logo({ size = "sm" }: { size?: "sm" | "lg" }) {
   return (
-    <div className="flex items-center gap-2">
-      <div className="h-8 w-8 rounded-lg bg-gradient-to-br from-brand to-brand-2" />
-      <div className="leading-tight">
-        <div className="text-sm font-bold">AdQuantum</div>
-        <div className="text-[10px] uppercase tracking-widest text-muted">by Virtuoso</div>
-      </div>
+    <div className="flex items-center">
+      <img
+        src="/logo-full.png"
+        alt="Ads Quantum — By Virtuoso Growth Marketing"
+        className={size === "lg" ? "h-14 w-auto object-contain" : "h-10 w-auto max-w-[200px] object-contain"}
+      />
     </div>
   );
 }

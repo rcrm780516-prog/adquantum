@@ -64,6 +64,13 @@ const del = <T>(path: string) => apiFetch<T>(path, { method: "DELETE" });
 export const api = {
   googleLoginUrl: () => `${ENV.API_URL}/auth/google`,
   health: () => apiFetch<{ status: string; version: string }>("/"),
+  healthDetails: () =>
+    apiFetch<{
+      status: string;
+      version: string;
+      environment?: string;
+      vector_db?: { backend: string; collection: string; local_patterns_loaded?: number };
+    }>("/health"),
   me: () => apiFetch<Me>("/auth/me"),
   onboarding: (b: OnboardingRequest) => post<OnboardingResponse>("/api/clients/onboarding", b),
   autoGenerateBrief: (b: AutoBriefRequest) => post<AutoBriefResponse>("/api/brief/auto-generate", b),
@@ -97,6 +104,7 @@ export const queryKeys = {
   campaigns: ["campaigns"] as const,
   socialPosts: ["socialPosts"] as const,
   health: ["health"] as const,
+  healthDetails: ["healthDetails"] as const,
 };
 
 export const errMsg = (e: unknown) => (e instanceof Error ? e.message : "Error inesperado.");

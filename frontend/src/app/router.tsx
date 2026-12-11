@@ -8,6 +8,7 @@ import BriefPage from "../features/brief/BriefPage";
 import CreativesPage from "../features/creatives/CreativesPage";
 import LaunchPage from "../features/campaigns/LaunchPage";
 import SocialPostsPage from "../features/social/SocialPostsPage";
+import InfraPage from "../features/infra/InfraPage";
 
 export const router = createBrowserRouter([
   { path: "/login", element: <LoginPage /> },
@@ -24,6 +25,7 @@ export const router = createBrowserRouter([
       { path: "/creatives", element: <CreativesPage /> },
       { path: "/launch", element: <LaunchPage /> },
       { path: "/content", element: <SocialPostsPage /> },
+      { path: "/infra", element: <InfraPage /> },
     ],
   },
   { path: "*", element: <Navigate to="/dashboard" replace /> },

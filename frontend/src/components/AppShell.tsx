@@ -9,6 +9,7 @@ const NAV = [
   { to: "/launch", label: "3 · Lanzar Meta" },
   { to: "/content", label: "4 · Publicaciones IA" },
   { to: "/onboarding", label: "Perfil y cuentas" },
+  { to: "/infra", label: "Infraestructura" },
 ];
 
 export function Logo() {

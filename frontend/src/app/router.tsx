@@ -7,6 +7,7 @@ import DashboardPage from "../features/campaigns/DashboardPage";
 import BriefPage from "../features/brief/BriefPage";
 import CreativesPage from "../features/creatives/CreativesPage";
 import LaunchPage from "../features/campaigns/LaunchPage";
+import SocialPostsPage from "../features/social/SocialPostsPage";
 
 export const router = createBrowserRouter([
   { path: "/login", element: <LoginPage /> },
@@ -19,9 +20,10 @@ export const router = createBrowserRouter([
     children: [
       { path: "/dashboard", element: <DashboardPage /> },
       { path: "/onboarding", element: <OnboardingPage /> },
-      { path: "/brief", element: <RequireAuth onboarded><BriefPage /></RequireAuth> },
-      { path: "/creatives", element: <RequireAuth onboarded><CreativesPage /></RequireAuth> },
-      { path: "/launch", element: <RequireAuth onboarded><LaunchPage /></RequireAuth> },
+      { path: "/brief", element: <BriefPage /> },
+      { path: "/creatives", element: <CreativesPage /> },
+      { path: "/launch", element: <LaunchPage /> },
+      { path: "/content", element: <SocialPostsPage /> },
     ],
   },
   { path: "*", element: <Navigate to="/dashboard" replace /> },

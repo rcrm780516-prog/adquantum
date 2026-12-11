@@ -1,19 +1,24 @@
 """
 modules/auth/google_auth.py
-AdQuantum — Autenticación con Google OAuth
-El cliente entra a AdQuantum usando su cuenta de Google.
-No se almacena ningún token de Meta aquí — solo identidad del usuario.
+AdQuantum v3 — Autenticación segura con Google OAuth 2.0 y JWT.
+Incluye protección CSRF con state firmado (stateless, compatible con múltiples workers).
 """
+
+from __future__ import annotations
 
 import logging
 import os
+import secrets
 import uuid
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Optional
+from urllib.parse import urlencode
 
 import httpx
 import jwt
 from dotenv import load_dotenv
+
+from modules.config import get_jwt_secret
 
 load_dotenv()
 logger = logging.getLogger(__name__)
@@ -23,50 +28,72 @@ GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token"
 GOOGLE_USERINFO_URL = "https://www.googleapis.com/oauth2/v3/userinfo"
 
 
+def _jwt_algorithm() -> str:
+    return os.getenv("JWT_ALGORITHM", "HS256")
+
+
+# ---------------------------------------------------------------------------
+# OAuth CSRF State (stateless firmado)
+# ---------------------------------------------------------------------------
+
+def create_oauth_state() -> str:
+    """Genera un token CSRF `state` firmado con expiración de 10 minutos."""
+    now = datetime.now(timezone.utc)
+    payload = {
+        "purpose": "google_oauth_state",
+        "nonce": secrets.token_urlsafe(16),
+        "iat": now,
+        "exp": now + timedelta(minutes=10),
+    }
+    return jwt.encode(payload, get_jwt_secret(), algorithm=_jwt_algorithm())
+
+
+def verify_oauth_state(state: Optional[str]) -> bool:
+    """Valida el token CSRF `state` recibido en el callback de Google."""
+    if not state:
+        return False
+    try:
+        payload = jwt.decode(
+            state,
+            get_jwt_secret(),
+            algorithms=[_jwt_algorithm()],
+        )
+        return payload.get("purpose") == "google_oauth_state"
+    except jwt.InvalidTokenError as exc:
+        logger.warning("OAuth state inválido o expirado: %s", exc)
+        return False
+
+
 # ---------------------------------------------------------------------------
 # OAuth flow
 # ---------------------------------------------------------------------------
 
 def get_google_auth_url(state: Optional[str] = None) -> str:
     """
-    Genera la URL de autorización de Google OAuth.
-    El cliente es redirigido aquí para iniciar sesión.
-
-    Args:
-        state: Token CSRF opcional para validar el callback.
-
-    Returns:
-        URL de autorización de Google.
+    Genera la URL de autorización de Google OAuth correctamente codificada.
     """
+    client_id = os.getenv("GOOGLE_CLIENT_ID", "").strip()
+    redirect_uri = os.getenv("GOOGLE_REDIRECT_URI", "").strip()
+    if not client_id or not redirect_uri:
+        raise EnvironmentError(
+            "GOOGLE_CLIENT_ID y GOOGLE_REDIRECT_URI son obligatorios para Google OAuth."
+        )
+
     params = {
-        "client_id": os.getenv("GOOGLE_CLIENT_ID"),
-        "redirect_uri": os.getenv("GOOGLE_REDIRECT_URI"),
+        "client_id": client_id,
+        "redirect_uri": redirect_uri,
         "response_type": "code",
         "scope": "openid email profile",
         "access_type": "online",
         "prompt": "select_account",
+        "state": state or create_oauth_state(),
     }
-    if state:
-        params["state"] = state
-
-    query = "&".join(f"{k}={v}" for k, v in params.items())
-    return f"{GOOGLE_AUTH_URL}?{query}"
+    return f"{GOOGLE_AUTH_URL}?{urlencode(params)}"
 
 
 async def exchange_code_for_token(code: str) -> dict:
-    """
-    Intercambia el código de autorización por tokens de Google.
-
-    Args:
-        code: Código recibido en el callback de Google.
-
-    Returns:
-        Dict con access_token, id_token, etc.
-
-    Raises:
-        httpx.HTTPError: Si Google rechaza el código.
-    """
-    async with httpx.AsyncClient() as client:
+    """Intercambia el código de autorización por tokens de Google."""
+    async with httpx.AsyncClient(timeout=15.0) as client:
         response = await client.post(
             GOOGLE_TOKEN_URL,
             data={
@@ -82,16 +109,8 @@ async def exchange_code_for_token(code: str) -> dict:
 
 
 async def get_google_user_info(access_token: str) -> dict:
-    """
-    Obtiene el perfil del usuario desde Google.
-
-    Args:
-        access_token: Token de acceso de Google.
-
-    Returns:
-        Dict con sub (Google ID), email, name, picture.
-    """
-    async with httpx.AsyncClient() as client:
+    """Obtiene el perfil del usuario desde Google."""
+    async with httpx.AsyncClient(timeout=15.0) as client:
         response = await client.get(
             GOOGLE_USERINFO_URL,
             headers={"Authorization": f"Bearer {access_token}"},
@@ -105,51 +124,36 @@ async def get_google_user_info(access_token: str) -> dict:
 # ---------------------------------------------------------------------------
 
 def create_session_token(client_id: str, email: str) -> str:
-    """
-    Genera un JWT de sesión para el cliente autenticado.
-
-    Args:
-        client_id: UUID del cliente en la DB de AdQuantum.
-        email: Email del cliente.
-
-    Returns:
-        JWT firmado con expiración configurada en .env.
-    """
-    expire_hours = int(os.getenv("JWT_EXPIRE_HOURS", 24))
+    """Genera un JWT de sesión para el cliente autenticado."""
+    expire_hours = int(os.getenv("JWT_EXPIRE_HOURS", "24"))
+    now = datetime.now(timezone.utc)
     payload = {
         "sub": client_id,
         "email": email,
-        "exp": datetime.utcnow() + timedelta(hours=expire_hours),
-        "iat": datetime.utcnow(),
+        "purpose": "session",
+        "iat": now,
+        "exp": now + timedelta(hours=expire_hours),
     }
-    return jwt.encode(
-        payload,
-        os.getenv("JWT_SECRET_KEY", "dev-secret"),
-        algorithm=os.getenv("JWT_ALGORITHM", "HS256"),
-    )
+    return jwt.encode(payload, get_jwt_secret(), algorithm=_jwt_algorithm())
 
 
 def verify_session_token(token: str) -> Optional[dict]:
-    """
-    Verifica y decodifica un JWT de sesión.
-
-    Args:
-        token: JWT a verificar.
-
-    Returns:
-        Payload del token o None si es inválido/expirado.
-    """
+    """Verifica y decodifica un JWT de sesión."""
     try:
-        return jwt.decode(
+        payload = jwt.decode(
             token,
-            os.getenv("JWT_SECRET_KEY", "dev-secret"),
-            algorithms=[os.getenv("JWT_ALGORITHM", "HS256")],
+            get_jwt_secret(),
+            algorithms=[_jwt_algorithm()],
         )
+        # Rechaza tokens creados para otro propósito (ej. oauth_state)
+        if payload.get("purpose") not in {None, "session"}:
+            return None
+        return payload
     except jwt.ExpiredSignatureError:
         logger.warning("Token expirado.")
         return None
     except jwt.InvalidTokenError as exc:
-        logger.warning("Token inválido: %s", str(exc))
+        logger.warning("Token inválido: %s", exc)
         return None
 
 
@@ -160,40 +164,41 @@ def verify_session_token(token: str) -> Optional[dict]:
 def upsert_client_from_google(db, user_info: dict):
     """
     Crea o actualiza el perfil del cliente a partir de los datos de Google.
-    Si el cliente ya existe (mismo google_id), actualiza last_login.
-    Si es nuevo, crea el registro.
-
-    Args:
-        db: Sesión de SQLAlchemy.
-        user_info: Dict con datos de Google (sub, email, name, picture).
-
-    Returns:
-        Objeto Client de la DB.
+    También reconcilia por email si el cliente existía previamente sin google_id.
     """
-    from modules.database import Client, get_client_by_google_id
+    from modules.database import Client, get_client_by_email, get_client_by_google_id, utcnow
 
     google_id = user_info.get("sub")
-    email = user_info.get("email")
-    name = user_info.get("name", email)
+    email = (user_info.get("email") or "").strip().lower()
+    if not email:
+        raise ValueError("Google no devolvió un correo electrónico válido.")
+
+    name = user_info.get("name") or email
     picture = user_info.get("picture")
 
-    client = get_client_by_google_id(db, google_id)
+    client = get_client_by_google_id(db, google_id) if google_id else None
+    if not client:
+        client = get_client_by_email(db, email)
 
+    now = utcnow()
     if client:
-        # Cliente existente: actualizar último login
-        client.last_login = datetime.utcnow()
-        client.picture_url = picture
+        client.last_login = now
+        if google_id and not client.google_id:
+            client.google_id = google_id
+        if picture:
+            client.picture_url = picture
+        if name and not client.name:
+            client.name = name
         logger.info("Login existente: %s", email)
     else:
-        # Nuevo cliente
         client = Client(
             id=str(uuid.uuid4()),
             google_id=google_id,
             email=email,
             name=name,
             picture_url=picture,
-            created_at=datetime.utcnow(),
-            last_login=datetime.utcnow(),
+            created_at=now,
+            last_login=now,
         )
         db.add(client)
         logger.info("Nuevo cliente registrado: %s", email)

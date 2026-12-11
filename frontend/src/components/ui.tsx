@@ -47,11 +47,17 @@ export function Stat({ label, value }: { label: string; value: ReactNode }) {
 }
 
 const HEALTH: Record<string, string> = {
+  LEARNING: "bg-sky-500/15 text-sky-300 border-sky-500/30",
   HEALTHY: "bg-emerald-500/15 text-emerald-300 border-emerald-500/30",
   WARNING: "bg-amber-500/15 text-amber-300 border-amber-500/30",
   SWAP_TRIGGERED: "bg-red-500/15 text-red-300 border-red-500/30",
 };
-const HEALTH_LABEL: Record<string, string> = { HEALTHY: "Sana", WARNING: "Alerta", SWAP_TRIGGERED: "Cambiar creativo" };
+const HEALTH_LABEL: Record<string, string> = {
+  LEARNING: "Aprendizaje",
+  HEALTHY: "Sana",
+  WARNING: "Alerta",
+  SWAP_TRIGGERED: "Cambiar creativo",
+};
 
 export function Badge({ value }: { value: string | null }) {
   if (!value) return <span className="text-xs text-slate-500">Sin datos</span>;

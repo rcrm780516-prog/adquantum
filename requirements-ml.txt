@@ -1,0 +1,4 @@
+# Dependencia opcional pesada (embeddings locales con PyTorch para Qdrant)
+# Instalar solo cuando se use Qdrant remoto con SentenceTransformers:
+#   pip install -r requirements-ml.txt
+sentence-transformers>=3.0.1,<4.0.0

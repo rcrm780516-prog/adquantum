@@ -1,0 +1,1358 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AdQUANTUM by Virtuoso Growth Marketing — Plataforma Meta Ads</title>
+  <style>
+    :root {
+      --bg: #050912;
+      --bg-grad: radial-gradient(circle at 85% 5%, rgba(56, 189, 248, 0.14), transparent 42%),
+                 radial-gradient(circle at 12% 90%, rgba(99, 102, 241, 0.14), transparent 45%);
+      --surface: #0c1424;
+      --surface-2: #121e36;
+      --surface-3: #182745;
+      --border: #1e2d4d;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #6366f1;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+      background: var(--bg-grad), var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.5;
+    }
+    .hidden { display: none !important; }
+
+    /* Toast */
+    #toastBox {
+      position: fixed; right: 20px; bottom: 20px; z-index: 999;
+      display: flex; flex-direction: column; gap: 10px; max-width: 380px;
+    }
+    .toast {
+      background: var(--surface-2); border: 1px solid var(--border); color: var(--text);
+      padding: 12px 16px; border-radius: 12px; font-size: 0.86rem;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45); border-left: 4px solid var(--accent);
+    }
+    .toast.ok { border-left-color: var(--ok); }
+    .toast.err { border-left-color: var(--danger); }
+    .toast.warn { border-left-color: var(--warn); }
+
+    /* Auth Gate */
+    #authScreen {
+      min-height: 100vh; display: grid; place-items: center; padding: 24px;
+    }
+    .auth-card {
+      width: 100%; max-width: 460px; background: rgba(12, 20, 36, 0.92);
+      border: 1px solid var(--border); border-radius: 20px; padding: 32px;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55); backdrop-filter: blur(14px);
+    }
+    .logo-row { display: flex; align-items: center; gap: 12px; margin-bottom: 22px; }
+    .logo-badge {
+      width: 42px; height: 42px; border-radius: 12px;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      display: grid; place-items: center; font-weight: 900; font-size: 1rem; color: #040812;
+      flex-shrink: 0;
+    }
+    .logo-row h1 { font-size: 1.2rem; letter-spacing: 0.03em; }
+    .logo-row span { font-size: 0.78rem; color: var(--muted); display: block; }
+    .auth-tabs {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+      background: var(--bg); padding: 4px; border-radius: 12px; margin-bottom: 18px;
+      border: 1px solid var(--border);
+    }
+    .auth-tab {
+      background: transparent; border: none; color: var(--muted);
+      padding: 9px; border-radius: 9px; font-weight: 700; cursor: pointer; font-size: 0.86rem;
+    }
+    .auth-tab.active {
+      background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
+    }
+
+    /* App Layout */
+    #appShell { display: flex; min-height: 100vh; }
+    aside.sidebar {
+      width: 260px; background: rgba(12, 20, 36, 0.94); border-right: 1px solid var(--border);
+      padding: 20px 14px; display: flex; flex-direction: column; justify-content: space-between;
+      position: sticky; top: 0; height: 100vh; flex-shrink: 0;
+    }
+    .nav-list { display: flex; flex-direction: column; gap: 6px; margin-top: 14px; }
+    .nav-item {
+      display: flex; align-items: center; gap: 10px; width: 100%; text-align: left;
+      background: transparent; border: 1px solid transparent; color: var(--muted);
+      padding: 11px 13px; border-radius: 11px; cursor: pointer; font-size: 0.88rem; font-weight: 600;
+      transition: all 0.15s ease;
+    }
+    .nav-item:hover { background: var(--surface-2); color: var(--text); }
+    .nav-item.active {
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.16), rgba(99, 102, 241, 0.2));
+      border-color: rgba(56, 189, 248, 0.4); color: var(--text);
+    }
+    .sidebar-footer {
+      border-top: 1px solid var(--border); padding-top: 14px; font-size: 0.8rem; color: var(--muted);
+    }
+    .workspace { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+    .topbar {
+      display: flex; justify-content: space-between; align-items: center; gap: 12px;
+      padding: 16px 26px; border-bottom: 1px solid var(--border);
+      background: rgba(12, 20, 36, 0.78); backdrop-filter: blur(12px);
+      position: sticky; top: 0; z-index: 15; flex-wrap: wrap;
+    }
+    .content { padding: 24px 26px 64px; max-width: 1320px; width: 100%; }
+
+    /* Components */
+    .view { display: none; }
+    .view.active { display: block; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); gap: 18px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+    .card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 16px;
+      padding: 20px; margin-bottom: 18px;
+    }
+    .card h2 { font-size: 1.02rem; margin-bottom: 12px; color: #f8fafc; }
+    .card h3 { font-size: 0.9rem; margin: 14px 0 8px; color: var(--accent); }
+    label { display: block; font-size: 0.78rem; color: var(--muted); margin: 10px 0 4px; font-weight: 600; }
+    input, select, textarea {
+      width: 100%; background: var(--surface-2); border: 1px solid var(--border);
+      color: var(--text); border-radius: 10px; padding: 10px 12px; font-size: 0.88rem;
+      outline: none;
+    }
+    input:focus, select:focus, textarea:focus { border-color: var(--accent); }
+    textarea { min-height: 86px; resize: vertical; }
+    button.primary {
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: #040812; font-weight: 800; border: none; padding: 11px 18px;
+      border-radius: 10px; cursor: pointer; font-size: 0.88rem;
+    }
+    button.primary:disabled { opacity: 0.55; cursor: not-allowed; }
+    button.secondary {
+      background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
+      padding: 8px 13px; border-radius: 9px; cursor: pointer; font-size: 0.82rem; font-weight: 600;
+    }
+    button.secondary:hover { background: var(--surface-3); }
+    button.danger {
+      background: rgba(239, 68, 68, 0.14); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.35);
+      padding: 8px 12px; border-radius: 9px; cursor: pointer; font-size: 0.8rem; font-weight: 600;
+    }
+    .pill {
+      display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px;
+      border-radius: 999px; font-size: 0.76rem; font-weight: 600;
+      background: var(--surface-2); border: 1px solid var(--border); color: var(--muted);
+    }
+    .pill.ok { color: #86efac; border-color: rgba(34, 197, 94, 0.4); background: rgba(34, 197, 94, 0.1); }
+    .pill.warn { color: #fcd34d; border-color: rgba(245, 158, 11, 0.4); background: rgba(245, 158, 11, 0.1); }
+    .pill.danger { color: #fca5a5; border-color: rgba(239, 68, 68, 0.4); background: rgba(239, 68, 68, 0.1); }
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 16px; }
+    .kpi { background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: 14px; }
+    .kpi .val { font-size: 1.4rem; font-weight: 800; color: var(--accent); }
+    .kpi .lbl { font-size: 0.74rem; color: var(--muted); margin-top: 2px; }
+    .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .between { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .box {
+      background: var(--surface-2); border: 1px solid var(--border);
+      border-radius: 12px; padding: 14px; margin-top: 10px;
+    }
+    .issue { padding: 10px 12px; border-radius: 9px; margin-top: 8px; border-left: 3px solid var(--warn); background: rgba(245, 158, 11, 0.08); font-size: 0.84rem; }
+    .issue.HIGH { border-left-color: var(--danger); background: rgba(239, 68, 68, 0.11); }
+    pre {
+      background: #040812; border: 1px solid var(--border); border-radius: 10px;
+      padding: 12px; overflow-x: auto; font-size: 0.78rem; color: #cbd5e1; white-space: pre-wrap;
+    }
+    .thumb {
+      max-width: 240px; width: 100%; border-radius: 10px; border: 1px solid var(--border); margin-top: 8px;
+    }
+    .divider { height: 1px; background: var(--border); margin: 16px 0; }
+    @media (max-width: 860px) {
+      #appShell { flex-direction: column; }
+      aside.sidebar { width: 100%; height: auto; position: static; }
+      .nav-list { flex-direction: row; overflow-x: auto; }
+    }
+  </style>
+</head>
+<body>
+  <div id="toastBox"></div>
+
+  <!-- ===================== AUTH SCREEN ===================== -->
+  <section id="authScreen">
+    <div class="auth-card">
+      <div class="logo-row">
+        <div class="logo-badge">AQ</div>
+        <div>
+          <h1>AdQUANTUM</h1>
+          <span>Meta Ads Autonomous Engine · Virtuoso Growth Marketing</span>
+        </div>
+      </div>
+
+      <div class="auth-tabs">
+        <button class="auth-tab active" id="tabLoginBtn" onclick="switchAuthTab('login')">Iniciar sesión</button>
+        <button class="auth-tab" id="tabRegBtn" onclick="switchAuthTab('register')">Crear cuenta</button>
+      </div>
+
+      <!-- LOGIN FORM -->
+      <form id="loginForm" onsubmit="handleLogin(event)">
+        <label>Correo electrónico</label>
+        <input id="l_email" type="email" required placeholder="tu@empresa.com" />
+        <label>Contraseña</label>
+        <input id="l_pass" type="password" required placeholder="••••••••" />
+        <button type="submit" class="primary" style="width:100%; margin-top:16px;">Entrar a AdQuantum</button>
+      </form>
+
+      <!-- REGISTER FORM -->
+      <form id="registerForm" class="hidden" onsubmit="handleRegister(event)">
+        <label>Tu nombre completo</label>
+        <input id="r_name" required placeholder="Ej. Dra. Karla Verdugo" />
+        <label>Nombre del negocio / clínica</label>
+        <input id="r_biz" required placeholder="Ej. Consultorio Hospital Alhma" />
+        <div class="grid-2">
+          <div>
+            <label>Nicho</label>
+            <select id="r_niche">
+              <option value="traumatología">Traumatología / Ortopedia</option>
+              <option value="dermatología">Dermatología / Estética</option>
+              <option value="odontología">Odontología / Dental</option>
+              <option value="pediatría">Pediatría</option>
+              <option value="medicina_general">Medicina General</option>
+              <option value="spa">Spa y Bienestar</option>
+              <option value="real_estate">Bienes Raíces</option>
+              <option value="ecommerce">E-Commerce</option>
+              <option value="general">Servicios / Negocio Local</option>
+            </select>
+          </div>
+          <div>
+            <label>Ciudad</label>
+            <input id="r_city" required placeholder="Mazatlán" />
+          </div>
+        </div>
+        <label>Correo electrónico</label>
+        <input id="r_email" type="email" required placeholder="tu@empresa.com" />
+        <label>Contraseña (mínimo 8 caracteres)</label>
+        <input id="r_pass" type="password" minlength="8" required placeholder="Crea una contraseña segura" />
+        <button type="submit" class="primary" style="width:100%; margin-top:16px;">Crear mi cuenta AdQuantum</button>
+      </form>
+
+      <div id="oauthDivider" class="hidden">
+        <div class="divider"></div>
+        <a href="/auth/google" style="text-decoration:none;">
+          <button type="button" class="secondary" style="width:100%; padding:10px;">Continuar con Google</button>
+        </a>
+      </div>
+
+      <div id="devQuickLogin" class="hidden" style="margin-top:14px; text-align:center;">
+        <button type="button" class="secondary" style="width:100%;" onclick="handleDevLogin()">
+          Acceso rápido local (Solo desarrollo · Dra. Karla Verdugo)
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== MAIN SAAS SHELL ===================== -->
+  <div id="appShell" class="hidden">
+    <aside class="sidebar">
+      <div>
+        <div class="logo-row" style="margin-bottom:10px;">
+          <div class="logo-badge">AQ</div>
+          <div>
+            <h1 style="font-size:1.05rem;">AdQUANTUM</h1>
+            <span>by Virtuoso Growth</span>
+          </div>
+        </div>
+
+        <nav class="nav-list">
+          <button class="nav-item active" onclick="openView('dashboard', this)">📊 Campañas & Monitor RL</button>
+          <button class="nav-item" onclick="openView('strategy', this)">🧠 Estrategia IA Meta</button>
+          <button class="nav-item" onclick="openView('creatives', this)">🎨 Estudio Creativo Dual</button>
+          <button class="nav-item" onclick="openView('launcher', this)">🚀 Lanzador Meta Ads</button>
+          <button class="nav-item" onclick="openView('tools', this)">🛡️ Simulador & COFEPRIS</button>
+          <button class="nav-item" onclick="openView('settings', this)">⚙️ Mi Cuenta & Meta</button>
+        </nav>
+      </div>
+
+      <div class="sidebar-footer">
+        <div id="sidebarUser" style="color:var(--text); font-weight:700;">—</div>
+        <div id="sidebarBiz" style="margin-bottom:10px;">—</div>
+        <button class="secondary" style="width:100%;" onclick="logout()">Cerrar sesión</button>
+      </div>
+    </aside>
+
+    <div class="workspace">
+      <div class="topbar">
+        <div>
+          <strong id="topbarTitle">Campañas & Monitor RL</strong>
+          <span id="topbarSub" style="display:block; font-size:0.78rem; color:var(--muted);">Control en tiempo real de tus anuncios en Meta Ads</span>
+        </div>
+        <div class="row">
+          <span id="healthBadge" class="pill">Verificando API...</span>
+          <span id="metaAccountBadge" class="pill warn">Meta sin vincular</span>
+        </div>
+      </div>
+
+      <div class="content">
+        <!-- VIEW 1: DASHBOARD & CAMPAIGNS -->
+        <section id="view-dashboard" class="view active">
+          <div class="kpi-grid" id="dashKpis"></div>
+          <div class="card">
+            <div class="between">
+              <h2>Mis Campañas en Meta Ads + Salud RL</h2>
+              <div class="row">
+                <button class="secondary" onclick="loadCampaigns()">Actualizar</button>
+                <button class="primary" onclick="openView('launcher')">+ Nueva Campaña Meta</button>
+              </div>
+            </div>
+            <div id="campaignsList" style="margin-top:12px; color:var(--muted);">Cargando campañas...</div>
+          </div>
+
+          <div id="swapDrawer" class="card hidden">
+            <div class="between">
+              <h2 id="swapDrawerTitle">Propuestas de Creative Swap & Bitácora RL</h2>
+              <button class="secondary" onclick="document.getElementById('swapDrawer').classList.add('hidden')">Cerrar</button>
+            </div>
+            <div id="swapDrawerBody" style="margin-top:12px;"></div>
+          </div>
+        </section>
+
+        <!-- VIEW 2: AI STRATEGY -->
+        <section id="view-strategy" class="view">
+          <div class="grid">
+            <div class="card">
+              <h2>Brief Estratégico Meta Ads</h2>
+              <label>Producto / Servicio estrella</label>
+              <input id="b_product" placeholder="Ej. Traumatología y Cirugía de Rodilla" />
+              <label>Nicho</label>
+              <select id="b_niche">
+                <option value="traumatología">Traumatología y Ortopedia</option>
+                <option value="dermatología">Dermatología y Estética Médica</option>
+                <option value="odontología">Odontología y Cirugía Dental</option>
+                <option value="pediatría">Pediatría</option>
+                <option value="otorrinolaringología">Otorrinolaringología</option>
+                <option value="urología">Urología</option>
+                <option value="medicina_general">Medicina General y Check-Ups</option>
+                <option value="spa">Spa y Bienestar</option>
+                <option value="real_estate">Bienes Raíces (Meta HOUSING)</option>
+                <option value="ecommerce">E-Commerce D2C</option>
+                <option value="general">Servicios Locales</option>
+              </select>
+              <label>Descripción detallada</label>
+              <textarea id="b_desc" placeholder="Describe tu propuesta de valor, ubicación, diferenciales..."></textarea>
+              <label>Audiencia objetivo</label>
+              <input id="b_aud" placeholder="Ej. Adultos 30-70 años y deportistas en Mazatlán" />
+              <div class="grid-2">
+                <div>
+                  <label>Presupuesto diario estimado (USD)</label>
+                  <input id="b_budget" type="number" value="25" min="2" />
+                </div>
+                <div>
+                  <label>Geografía</label>
+                  <input id="b_geo" placeholder="LOCAL: Mazatlán, Sinaloa" />
+                </div>
+              </div>
+              <button id="btnRunBrief" class="primary" style="margin-top:14px; width:100%;" onclick="runBrief()">
+                Generar Estrategia IA + Compliance + Forecast
+              </button>
+            </div>
+
+            <div class="card">
+              <h2>Resultado Estratégico (RAG Vector DB + Gemini 4)</h2>
+              <div id="briefResult" style="color:var(--muted); font-size:0.88rem;">
+                Completa el brief y haz clic en generar. Luego podrás enviar cualquier copy o prompt en 1 clic al Estudio Creativo o al Lanzador de Meta Ads.
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 3: CREATIVE STUDIO -->
+        <section id="view-creatives" class="view">
+          <div class="grid">
+            <div class="card">
+              <h2>Estudio Creativo Dual (ChatGPT + Gemini)</h2>
+              <label>Motor de generación de imágenes</label>
+              <select id="c_provider">
+                <option value="auto">Auto (ChatGPT gpt-image-1 si hay saldo → Gemini)</option>
+                <option value="openai">OpenAI ChatGPT Image (gpt-image-1)</option>
+                <option value="gemini">Google Gemini (nano-banana-2.1)</option>
+              </select>
+
+              <label>Foto real de referencia (doctor, producto o logo — opcional)</label>
+              <input id="c_ref_file" type="file" accept="image/png,image/jpeg,image/webp" onchange="uploadReferenceImage(event)" />
+              <div id="refPreviewBox"></div>
+
+              <label>Prompt publicitario (puedes editarlo o traerlo desde Estrategia)</label>
+              <textarea id="c_prompt" placeholder="Describe el anuncio publicitario que deseas crear..."></textarea>
+
+              <label>Formato Meta Ads</label>
+              <select id="c_ratio">
+                <option value="4:5">4:5 · Feed Vertical (Recomendado Meta)</option>
+                <option value="1:1">1:1 · Feed Cuadrado</option>
+                <option value="9:16">9:16 · Reels & Stories</option>
+                <option value="16:9">16:9 · Horizontal</option>
+              </select>
+
+              <button id="btnGenCreative" class="primary" style="margin-top:14px; width:100%;" onclick="generateSingleCreative()">
+                Generar Anuncio Visual con IA
+              </button>
+            </div>
+
+            <div class="card">
+              <h2>Vista Previa & Creativos Listos</h2>
+              <div id="creativesGallery" style="color:var(--muted); font-size:0.86rem;">
+                Sube una imagen ya lista para usar directamente en el Lanzador Meta, o genera una nueva con ChatGPT (`gpt-image-1`) / Gemini.
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 4: META ADS LAUNCHER -->
+        <section id="view-launcher" class="view">
+          <div class="grid">
+            <div class="card">
+              <h2>Lanzador Meta Ads en 1 Clic (Siempre PAUSED)</h2>
+              <p style="font-size:0.82rem; color:var(--muted); margin-bottom:10px;">
+                Todas las campañas se crean en estado <strong>PAUSED</strong> para proteger tu presupuesto hasta revisión final.
+              </p>
+
+              <label>Nombre de la campaña</label>
+              <input id="m_name" placeholder="Ej. [AdQuantum] Dra. Karla · Rodilla Mazatlán" />
+
+              <div class="grid-2">
+                <div>
+                  <label>Destino del anuncio</label>
+                  <select id="m_dest_type" onchange="toggleDestinationFields()">
+                    <option value="WHATSAPP">Click-to-WhatsApp (Conversaciones)</option>
+                    <option value="WEBSITE">Sitio Web / Landing Page (Leads)</option>
+                  </select>
+                </div>
+                <div>
+                  <label>Presupuesto diario (moneda cuenta Meta, ej. MXN)</label>
+                  <input id="m_budget" type="number" value="50" min="20" step="1" />
+                </div>
+              </div>
+
+              <div class="grid-2">
+                <div>
+                  <label>ID Página de Facebook (`page_id`)</label>
+                  <input id="m_page_id" placeholder="Ej. 581025721767019" />
+                </div>
+                <div id="m_wa_wrap">
+                  <label>WhatsApp destino (con lada, ej. 5216692131648)</label>
+                  <input id="m_wa_num" placeholder="521669..." />
+                </div>
+                <div id="m_url_wrap" class="hidden">
+                  <label>URL de destino (Landing / Web)</label>
+                  <input id="m_dest_url" placeholder="https://..." />
+                </div>
+              </div>
+
+              <label>Ciudad de segmentación en Meta (buscador en vivo)</label>
+              <div class="row">
+                <input id="m_city_q" placeholder="Escribe ciudad (ej. Mazatlán, Guadalajara)" style="flex:1;" />
+                <button type="button" class="secondary" onclick="searchMetaCity()">Buscar ciudad</button>
+              </div>
+              <div id="cityResults" class="row" style="margin-top:8px;"></div>
+              <input id="m_city_key" type="hidden" />
+              <div class="grid-2">
+                <div>
+                  <label>Ciudad seleccionada</label>
+                  <input id="m_city_label" readonly placeholder="Todo México (o busca una ciudad arriba)" />
+                </div>
+                <div>
+                  <label>Radio en km (mínimo 17 km Meta)</label>
+                  <input id="m_radius" type="number" value="20" min="17" max="80" />
+                </div>
+              </div>
+
+              <label>Titular del anuncio</label>
+              <input id="m_headline" placeholder="Ej. Traumatología y Rodilla · Hospital Alhma" />
+
+              <label>Copy principal (aprobado por COFEPRIS / Meta)</label>
+              <textarea id="m_body" placeholder="Escribe o trae un copy desde Estrategia IA..."></textarea>
+
+              <label>Imagen del anuncio (subir o usar la seleccionada en Estudio Creativo)</label>
+              <input id="m_img_file" type="file" accept="image/png,image/jpeg,image/webp" onchange="loadLauncherImage(event)" />
+              <div id="launcherImgPreview"></div>
+
+              <div class="row" style="margin-top:16px;">
+                <button type="button" class="secondary" onclick="auditLauncherCopy()">Auditar COFEPRIS/Meta</button>
+                <button type="button" id="btnLaunchMeta" class="primary" onclick="launchMetaCampaign()">Crear Campaña en Meta Ads (PAUSED)</button>
+              </div>
+            </div>
+
+            <div class="card">
+              <h2>Validación Pre-Lanzamiento & Respuesta Meta</h2>
+              <div id="launcherStatus" style="color:var(--muted); font-size:0.86rem;">
+                Verifica tu cumplimiento COFEPRIS/Meta antes de lanzar y aquí verás los IDs reales (`campaign_id`, `ad_set_id`, `creative_id`, `ad_id`) creados en Meta Ads Manager.
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 5: FORECAST & COMPLIANCE TOOLS -->
+        <section id="view-tools" class="view">
+          <div class="grid">
+            <div class="card">
+              <h2>Simulador Financiero Meta Ads (30 días)</h2>
+              <label>Nicho</label>
+              <select id="f_niche">
+                <option value="traumatología">Traumatología / Ortopedia</option>
+                <option value="dermatología">Dermatología</option>
+                <option value="odontología">Odontología</option>
+                <option value="pediatría">Pediatría</option>
+                <option value="spa">Spa y Bienestar</option>
+                <option value="real_estate">Bienes Raíces</option>
+                <option value="ecommerce">E-Commerce</option>
+              </select>
+              <div class="grid-2">
+                <div>
+                  <label>Presupuesto Diario (USD)</label>
+                  <input id="f_budget" type="number" value="35" />
+                </div>
+                <div>
+                  <label>Ticket Promedio (USD, opcional)</label>
+                  <input id="f_ticket" type="number" placeholder="Auto por nicho" />
+                </div>
+              </div>
+              <button class="primary" style="margin-top:14px;" onclick="runForecast()">Simular Escenarios</button>
+              <div id="forecastResult" style="margin-top:14px;"></div>
+            </div>
+
+            <div class="card">
+              <h2>Auditor Preventivo COFEPRIS + Meta Ads</h2>
+              <label>Nicho</label>
+              <select id="co_niche">
+                <option value="traumatología">Traumatología (COFEPRIS)</option>
+                <option value="dermatología">Dermatología (COFEPRIS)</option>
+                <option value="odontología">Odontología (COFEPRIS)</option>
+                <option value="real_estate">Bienes Raíces (HOUSING)</option>
+                <option value="spa">Spa y Bienestar</option>
+              </select>
+              <label>Copy a auditar</label>
+              <textarea id="co_copy">¿Sufres de dolor de rodilla? Conoce nuestra cura definitiva 100% garantizada sin riesgos con fotos antes y después.</textarea>
+              <button class="primary" style="margin-top:14px;" onclick="runCompliance()">Auditar ahora</button>
+              <div id="complianceResult" style="margin-top:14px;"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 6: PROFILE, ONBOARDING & AGENCY META PANEL -->
+        <section id="view-settings" class="view">
+          <div class="grid">
+            <div class="card">
+              <h2>Perfil del Negocio & Cuenta Meta Ads</h2>
+              <label>Nombre comercial / Clínica</label>
+              <input id="s_biz" />
+              <div class="grid-2">
+                <div>
+                  <label>Nicho</label>
+                  <select id="s_niche">
+                    <option value="traumatología">Traumatología / Ortopedia</option>
+                    <option value="dermatología">Dermatología / Estética</option>
+                    <option value="odontología">Odontología</option>
+                    <option value="pediatría">Pediatría</option>
+                    <option value="otorrinolaringología">Otorrinolaringología</option>
+                    <option value="urología">Urología</option>
+                    <option value="medicina_general">Medicina General</option>
+                    <option value="spa">Spa y Bienestar</option>
+                    <option value="real_estate">Bienes Raíces</option>
+                    <option value="ecommerce">E-Commerce</option>
+                    <option value="general">General</option>
+                  </select>
+                </div>
+                <div>
+                  <label>Ciudad</label>
+                  <input id="s_city" />
+                </div>
+              </div>
+              <div class="grid-2">
+                <div>
+                  <label>ID Cuenta Publicitaria Meta (`act_...`)</label>
+                  <input id="s_meta_acc" placeholder="act_3198067140394941" />
+                </div>
+                <div>
+                  <label>ID Página de Facebook</label>
+                  <input id="s_page_id" placeholder="581025721767019" />
+                </div>
+              </div>
+              <div class="grid-2">
+                <div>
+                  <label>WhatsApp de citas (con código país)</label>
+                  <input id="s_wa" placeholder="5216692131648" />
+                </div>
+                <div>
+                  <label>Instagram User ID (opcional)</label>
+                  <input id="s_ig" placeholder="17841472842252771" />
+                </div>
+              </div>
+              <label style="display:flex; align-items:center; gap:8px; margin-top:12px; color:var(--text);">
+                <input id="s_autoverify" type="checkbox" checked style="width:auto;" />
+                Verificar acceso en vivo con Meta Business Manager al guardar
+              </label>
+              <button class="primary" style="margin-top:14px;" onclick="saveOnboarding()">Guardar y Verificar Cuenta Meta</button>
+            </div>
+
+            <div class="card">
+              <div class="between">
+                <h2>Conexión Meta Business & Panel Agencia Virtuoso</h2>
+                <button class="secondary" onclick="loadMetaAndAgency()">Diagnosticar en vivo</button>
+              </div>
+              <div id="metaStatusBox" style="margin-top:12px; color:var(--muted); font-size:0.84rem;">
+                Haz clic en "Diagnosticar en vivo" para ver permisos del token, cuentas publicitarias asignadas (con vinculación en 1 clic) y métricas consolidadas de agencia.
+              </div>
+              <div id="agencyOverviewBox" style="margin-top:16px;"></div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const state = {
+      token: localStorage.getItem("adquantum_token") || "",
+      user: null,
+      health: null,
+      referenceImageB64: null,
+      launcherImageB64: null,
+      lastStrategy: null,
+    };
+
+    const VIEW_META = {
+      dashboard: ["Campañas & Monitor RL", "Monitoreo en vivo, fatiga creativa, Creative Swaps y promoción a Vector DB"],
+      strategy: ["Estrategia IA Meta Ads", "RAG Vector DB real + Gemini 4 + Auditoría COFEPRIS + Forecast 30 días"],
+      creatives: ["Estudio Creativo Dual", "Generación y edición publicitaria con ChatGPT (gpt-image-1) y Gemini"],
+      launcher: ["Lanzador Meta Ads (PAUSED)", "Publicación directa en Meta Ads Manager con Click-to-WhatsApp o Web"],
+      tools: ["Simulador Financiero & COFEPRIS", "Herramientas comerciales para reuniones de Virtuoso Growth Marketing"],
+      settings: ["Mi Cuenta & Conexión Meta", "Onboarding de negocio, cuentas publicitarias y panel multi-cliente"],
+    };
+
+    function toast(msg, type = "info") {
+      const box = document.getElementById("toastBox");
+      const el = document.createElement("div");
+      el.className = "toast " + type;
+      el.textContent = msg;
+      box.appendChild(el);
+      setTimeout(() => el.remove(), 4500);
+    }
+
+    async function apiFetch(url, opts = {}) {
+      const headers = { ...(opts.headers || {}) };
+      if (state.token) headers["Authorization"] = "Bearer " + state.token;
+      if (opts.body && !(opts.body instanceof FormData) && !headers["Content-Type"]) {
+        headers["Content-Type"] = "application/json";
+      }
+      const res = await fetch(url, { ...opts, headers });
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 401 && state.token) {
+        logout(false);
+        throw new Error("Tu sesión expiró. Vuelve a iniciar sesión.");
+      }
+      if (!res.ok) {
+        const detail = typeof data.detail === "string" ? data.detail : JSON.stringify(data.detail || data);
+        throw new Error(detail || "Error en el servidor.");
+      }
+      return data;
+    }
+
+    function switchAuthTab(tab) {
+      document.getElementById("tabLoginBtn").classList.toggle("active", tab === "login");
+      document.getElementById("tabRegBtn").classList.toggle("active", tab === "register");
+      document.getElementById("loginForm").classList.toggle("hidden", tab !== "login");
+      document.getElementById("registerForm").classList.toggle("hidden", tab !== "register");
+    }
+
+    function openView(id, btnEl) {
+      document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
+      document.getElementById("view-" + id).classList.add("active");
+      document.querySelectorAll(".nav-item").forEach(n => n.classList.remove("active"));
+      if (btnEl) {
+        btnEl.classList.add("active");
+      } else {
+        const idx = ["dashboard", "strategy", "creatives", "launcher", "tools", "settings"].indexOf(id);
+        const navs = document.querySelectorAll(".nav-item");
+        if (navs[idx]) navs[idx].classList.add("active");
+      }
+      document.getElementById("topbarTitle").textContent = VIEW_META[id][0];
+      document.getElementById("topbarSub").textContent = VIEW_META[id][1];
+      if (id === "dashboard") loadCampaigns();
+      if (id === "settings") loadMetaAndAgency();
+    }
+
+    async function boot() {
+      // Capturar token si regresa de Google OAuth (?token=...)
+      const params = new URLSearchParams(window.location.search);
+      if (params.get("token")) {
+        state.token = params.get("token");
+        localStorage.setItem("adquantum_token", state.token);
+        window.history.replaceState({}, "", "/app");
+      }
+
+      try {
+        state.health = await fetch("/health").then(r => r.json());
+        const badge = document.getElementById("healthBadge");
+        badge.className = "pill ok";
+        badge.textContent = `Online v${state.health.version} · ${state.health.environment}`;
+        if (state.health.integrations?.google_oauth_configured) {
+          document.getElementById("oauthDivider").classList.remove("hidden");
+        }
+        if (state.health.environment === "development") {
+          document.getElementById("devQuickLogin").classList.remove("hidden");
+        }
+      } catch (e) {
+        document.getElementById("healthBadge").className = "pill danger";
+        document.getElementById("healthBadge").textContent = "API sin conexión";
+      }
+
+      if (state.token) {
+        try {
+          await loadProfileAndEnter();
+          return;
+        } catch (e) {
+          state.token = "";
+          localStorage.removeItem("adquantum_token");
+        }
+      }
+      document.getElementById("authScreen").classList.remove("hidden");
+      document.getElementById("appShell").classList.add("hidden");
+    }
+
+    async function loadProfileAndEnter() {
+      state.user = await apiFetch("/auth/me");
+      document.getElementById("authScreen").classList.add("hidden");
+      document.getElementById("appShell").classList.remove("hidden");
+      hydrateUserUI();
+      await loadCampaigns();
+    }
+
+    function hydrateUserUI() {
+      const u = state.user;
+      document.getElementById("sidebarUser").textContent = `${u.name} (${u.role || "CLIENT"})`;
+      document.getElementById("sidebarBiz").textContent = u.business_name || u.email;
+
+      const metaAcc = (u.ad_accounts || []).find(a => a.platform === "META");
+      const badge = document.getElementById("metaAccountBadge");
+      if (metaAcc && metaAcc.is_verified) {
+        badge.className = "pill ok";
+        badge.textContent = `Meta Verificada · ${metaAcc.account_id} (${metaAcc.currency || "MXN"})`;
+      } else if (metaAcc) {
+        badge.className = "pill warn";
+        badge.textContent = `Meta Pendiente · ${metaAcc.account_id}`;
+      } else {
+        badge.className = "pill warn";
+        badge.textContent = "Meta sin vincular";
+      }
+
+      // Prellenar campos con perfil real del cliente
+      document.getElementById("s_biz").value = u.business_name || "";
+      document.getElementById("s_niche").value = u.niche || "general";
+      document.getElementById("s_city").value = u.city || "";
+      document.getElementById("s_meta_acc").value = metaAcc ? metaAcc.account_id : "";
+      document.getElementById("s_page_id").value = u.meta_page_id || "";
+      document.getElementById("s_wa").value = u.whatsapp_number || "";
+      document.getElementById("s_ig").value = u.meta_instagram_id || "";
+
+      if (!document.getElementById("b_product").value) {
+        document.getElementById("b_product").value = u.business_name || "";
+        document.getElementById("b_niche").value = u.niche || "general";
+        document.getElementById("b_geo").value = u.city ? `LOCAL: ${u.city}, ${u.country || "MX"}` : "MX";
+      }
+      if (!document.getElementById("m_page_id").value && u.meta_page_id) {
+        document.getElementById("m_page_id").value = u.meta_page_id;
+      }
+      if (!document.getElementById("m_wa_num").value && u.whatsapp_number) {
+        document.getElementById("m_wa_num").value = u.whatsapp_number;
+      }
+    }
+
+    async function handleLogin(ev) {
+      ev.preventDefault();
+      try {
+        const data = await apiFetch("/auth/login", {
+          method: "POST",
+          body: JSON.stringify({
+            email: document.getElementById("l_email").value,
+            password: document.getElementById("l_pass").value,
+          }),
+        });
+        state.token = data.token;
+        localStorage.setItem("adquantum_token", state.token);
+        toast("Bienvenido a AdQuantum", "ok");
+        await loadProfileAndEnter();
+      } catch (err) {
+        toast(err.message, "err");
+      }
+    }
+
+    async function handleRegister(ev) {
+      ev.preventDefault();
+      try {
+        const data = await apiFetch("/auth/register", {
+          method: "POST",
+          body: JSON.stringify({
+            name: document.getElementById("r_name").value,
+            business_name: document.getElementById("r_biz").value,
+            niche: document.getElementById("r_niche").value,
+            city: document.getElementById("r_city").value,
+            email: document.getElementById("r_email").value,
+            password: document.getElementById("r_pass").value,
+          }),
+        });
+        state.token = data.token;
+        localStorage.setItem("adquantum_token", state.token);
+        toast("Cuenta creada correctamente", "ok");
+        await loadProfileAndEnter();
+      } catch (err) {
+        toast(err.message, "err");
+      }
+    }
+
+    async function handleDevLogin() {
+      try {
+        const data = await apiFetch("/auth/dev-login", { method: "POST", body: JSON.stringify({}) });
+        state.token = data.token;
+        localStorage.setItem("adquantum_token", state.token);
+        toast("Sesión local iniciada", "ok");
+        await loadProfileAndEnter();
+      } catch (err) {
+        toast(err.message, "err");
+      }
+    }
+
+    function logout(notify = true) {
+      state.token = "";
+      state.user = null;
+      localStorage.removeItem("adquantum_token");
+      document.getElementById("appShell").classList.add("hidden");
+      document.getElementById("authScreen").classList.remove("hidden");
+      if (notify) toast("Sesión cerrada");
+    }
+
+    /* ---------------- CAMPAIGNS & RL ---------------- */
+    async function loadCampaigns() {
+      const box = document.getElementById("campaignsList");
+      try {
+        const data = await apiFetch("/api/campaigns");
+        const list = data.campaigns || [];
+        const active = list.filter(c => c.status === "ACTIVE").length;
+        const spend = list.reduce((a, c) => a + (c.spend_total_usd || 0), 0);
+        const leads = list.reduce((a, c) => a + (c.leads || 0), 0);
+        const swaps = list.reduce((a, c) => a + (c.pending_swaps || 0), 0);
+        const cpl = leads > 0 ? (spend / leads).toFixed(2) : "—";
+
+        document.getElementById("dashKpis").innerHTML = `
+          <div class="kpi"><div class="val">${active}/${list.length}</div><div class="lbl">Campañas Activas</div></div>
+          <div class="kpi"><div class="val">$${spend.toFixed(2)}</div><div class="lbl">Inversión Monitoreada</div></div>
+          <div class="kpi"><div class="val">${leads}</div><div class="lbl">Leads / Conversaciones</div></div>
+          <div class="kpi"><div class="val">${cpl === "—" ? "—" : "$" + cpl}</div><div class="lbl">CPL Promedio</div></div>
+          <div class="kpi"><div class="val">${swaps}</div><div class="lbl">Swaps por Aprobar</div></div>
+        `;
+
+        if (!list.length) {
+          box.innerHTML = `<div class="box">Aún no tienes campañas registradas. Ve a <strong>Estrategia IA Meta</strong> o <strong>Lanzador Meta Ads</strong> para crear tu primera campaña en estado PAUSED.</div>`;
+          return;
+        }
+
+        box.innerHTML = list.map(c => {
+          const hCls = c.health === "HEALTHY" ? "ok" : c.health === "SWAP_TRIGGERED" ? "danger" : "warn";
+          const stCls = c.status === "ACTIVE" ? "ok" : "warn";
+          const nextStatus = c.status === "ACTIVE" ? "PAUSED" : "ACTIVE";
+          return `
+            <div class="box">
+              <div class="between">
+                <div>
+                  <strong>${c.name}</strong>
+                  <div style="font-size:0.78rem; color:var(--muted);">
+                    Meta ID: ${c.platform_campaign_id || "Local"} · Presupuesto: $${c.budget_daily_usd || 0}/día · Compliance: ${c.compliance_score ?? "—"}
+                  </div>
+                </div>
+                <div class="row">
+                  <span class="pill ${stCls}">${c.status}</span>
+                  <span class="pill ${hCls}">RL: ${c.health || "SIN MÉTRICAS"}</span>
+                </div>
+              </div>
+              <div class="row" style="margin-top:10px; font-size:0.82rem; color:var(--muted);">
+                <span>Gasto: <strong>$${(c.spend_total_usd || 0).toFixed(2)}</strong></span>
+                <span>Leads: <strong>${c.leads || 0}</strong></span>
+                <span>CTR: <strong>${c.ctr ?? "—"}%</strong></span>
+                <span>Freq: <strong>${c.frequency ?? "—"}</strong></span>
+                <span>Swaps: <strong>${c.swap_count || 0}</strong></span>
+              </div>
+              <div class="row" style="margin-top:12px;">
+                ${c.platform_campaign_id ? `<button class="secondary" onclick="syncCampaign('${c.id}')">↻ Sincronizar Meta</button>` : ""}
+                <button class="secondary" onclick="toggleStatus('${c.id}', '${nextStatus}', ${Boolean(c.platform_campaign_id)})">
+                  ${c.status === "ACTIVE" ? "⏸ Pausar" : "▶ Activar"}
+                </button>
+                <button class="secondary" onclick="proposeSwap('${c.id}')">✨ Proponer Creative Swap</button>
+                <button class="secondary" onclick="viewSwaps('${c.id}', '${c.name.replace(/'/g, "")}')">📋 Historial / Swaps (${c.pending_swaps || 0})</button>
+                <button class="secondary" onclick="promoteWinner('${c.id}')">🏆 Promover Ganador</button>
+              </div>
+            </div>
+          `;
+        }).join("");
+      } catch (err) {
+        box.innerHTML = `<div class="issue HIGH">${err.message}</div>`;
+      }
+    }
+
+    async function syncCampaign(id) {
+      try {
+        toast("Sincronizando Insights desde Meta Ads...");
+        await apiFetch(`/api/campaigns/${id}/sync`, { method: "POST" });
+        toast("Métricas actualizadas desde Meta", "ok");
+        await loadCampaigns();
+      } catch (err) {
+        toast(err.message, "err");
+      }
+    }
+
+    async function toggleStatus(id, status, syncRemote) {
+      try {
+        await apiFetch(`/api/campaigns/${id}/status`, {
+          method: "PATCH",
+          body: JSON.stringify({ status, sync_remote: syncRemote }),
+        });
+        toast(`Campaña cambiada a ${status}`, "ok");
+        await loadCampaigns();
+      } catch (err) {
+        toast(err.message, "err");
+      }
+    }
+
+    async function proposeSwap(id) {
+      try {
+        toast("Generando propuesta de Creative Swap con IA...");
+        await apiFetch(`/api/campaigns/${id}/swap/propose`, { method: "POST", body: JSON.stringify({}) });
+        toast("Propuesta Creative Swap creada", "ok");
+        await loadCampaigns();
+        await viewSwaps(id, "Campaña");
+      } catch (err) {
+        toast(err.message, "err");
+      }
+    }
+
+    async function viewSwaps(id, name) {
+      const drawer = document.getElementById("swapDrawer");
+      const body = document.getElementById("swapDrawerBody");
+      document.getElementById("swapDrawerTitle").textContent = `Creative Swaps & Bitácora — ${name}`;
+      drawer.classList.remove("hidden");
+      body.textContent = "Cargando...";
+      try {
+        const data = await apiFetch(`/api/campaigns/${id}/swaps`);
+        const propsHtml = (data.proposals || []).map(p => `
+          <div class="box">
+            <div class="between">
+              <strong>Propuesta ${p.id.slice(0, 8)} · Compliance ${p.compliance_score}/100</strong>
+              <span class="pill ${p.status === "PENDING_APPROVAL" ? "warn" : "ok"}">${p.status}</span>
+            </div>
+            <p style="font-size:0.82rem; color:var(--muted); margin-top:6px;">${p.diagnosis}</p>
+            <p style="font-size:0.84rem; margin-top:8px;"><strong>Nuevo Copy sugerido:</strong> ${(p.proposed_copies || [])[0] || "—"}</p>
+            ${p.status === "PENDING_APPROVAL" ? `
+              <div class="row" style="margin-top:10px;">
+                <button class="primary" onclick="resolveSwap('${id}', '${p.id}', 'APPROVE')">Aprobar Swap</button>
+                <button class="danger" onclick="resolveSwap('${id}', '${p.id}', 'REJECT')">Rechazar</button>
+              </div>
+            ` : ""}
+          </div>
+        `).join("") || "<p style='color:var(--muted)'>Sin propuestas de Creative Swap todavía.</p>";
+
+        const logsHtml = (data.logs || []).map(l => `
+          <div style="font-size:0.8rem; padding:6px 0; border-bottom:1px solid var(--border); color:var(--muted);">
+            <strong>[${l.event_type}]</strong> ${l.summary || ""} (${l.created_at || ""})
+          </div>
+        `).join("");
+
+        body.innerHTML = `<h3>Propuestas</h3>${propsHtml}<h3>Bitácora RL</h3>${logsHtml || "<p style='color:var(--muted)'>Sin eventos aún.</p>"}`;
+      } catch (err) {
+        body.innerHTML = `<div class="issue HIGH">${err.message}</div>`;
+      }
+    }
+
+    async function resolveSwap(cid, pid, decision) {
+      try {
+        await apiFetch(`/api/campaigns/${cid}/swap/${pid}/resolve`, {
+          method: "POST",
+          body: JSON.stringify({ decision, selected_copy_index: 0 }),
+        });
+        toast(`Propuesta ${decision === "APPROVE" ? "aprobada" : "rechazada"}`, "ok");
+        await loadCampaigns();
+        await viewSwaps(cid, "Campaña");
+      } catch (err) {
+        toast(err.message, "err");
+      }
+    }
+
+    async function promoteWinner(id) {
+      try {
+        const res = await apiFetch(`/api/campaigns/${id}/promote-winner`, { method: "POST" });
+        toast(`Promovida a Vector DB (${res.pattern.id})`, "ok");
+        await loadCampaigns();
+      } catch (err) {
+        toast(err.message, "err");
+      }
+    }
+
+    /* ---------------- STRATEGY ---------------- */
+    async function runBrief() {
+      const btn = document.getElementById("btnRunBrief");
+      const box = document.getElementById("briefResult");
+      btn.disabled = true;
+      box.textContent = "Consultando Vector DB y generando estrategia Meta Ads con IA...";
+      try {
+        const data = await apiFetch("/api/brief/process", {
+          method: "POST",
+          body: JSON.stringify({
+            product_name: document.getElementById("b_product").value,
+            niche: document.getElementById("b_niche").value,
+            description: document.getElementById("b_desc").value,
+            target_audience: document.getElementById("b_aud").value,
+            budget_daily_usd: parseFloat(document.getElementById("b_budget").value || 25),
+            geo: document.getElementById("b_geo").value || "MX",
+          }),
+        });
+        const s = data.strategy;
+        state.lastStrategy = s;
+        const comp = s.compliance;
+        const exp = s.kpi_forecast.scenarios[1];
+
+        const copiesHtml = s.ad_copy_variants.map((v, i) => `
+          <div class="box">
+            <div class="between">
+              <strong>${v.angle} (${v.framework})</strong>
+              <button class="secondary" onclick="sendCopyToLauncher(${i})">Usar en Lanzador Meta →</button>
+            </div>
+            <div style="font-size:0.84rem; color:var(--accent); margin-top:4px;">${v.headline}</div>
+            <p style="font-size:0.84rem; margin-top:6px;">${v.primary_text}</p>
+          </div>
+        `).join("");
+
+        const promptsHtml = s.image_prompts.map((p, i) => `
+          <div class="box">
+            <div class="between">
+              <strong>Prompt Visual #${i + 1} (${["1:1", "4:5", "9:16"][i % 3]})</strong>
+              <button class="secondary" onclick="sendPromptToStudio(${i})">Enviar a Estudio Creativo →</button>
+            </div>
+            <p style="font-size:0.8rem; color:var(--muted); margin-top:6px;">${p}</p>
+          </div>
+        `).join("");
+
+        box.innerHTML = `
+          <div class="kpi-grid">
+            <div class="kpi"><div class="val">${s.ai_confidence_score}%</div><div class="lbl">Confianza (${s.ai_provider})</div></div>
+            <div class="kpi"><div class="val">${comp.score}/100</div><div class="lbl">Compliance (${comp.status})</div></div>
+            <div class="kpi"><div class="val">${exp.estimated_leads}</div><div class="lbl">Leads/mes Meta</div></div>
+            <div class="kpi"><div class="val">${exp.projected_roas}x</div><div class="lbl">ROAS Esperado</div></div>
+          </div>
+          <h3>Patrón Vector DB aplicado: ${s.db_reference}</h3>
+          <p style="font-size:0.86rem;">${s.strategic_rationale}</p>
+          <h3>Variantes de Copy (Meta Ads)</h3>
+          ${copiesHtml}
+          <h3>Prompts para Creativos</h3>
+          ${promptsHtml}
+        `;
+        toast("Estrategia generada con éxito", "ok");
+      } catch (err) {
+        box.innerHTML = `<div class="issue HIGH">${err.message}</div>`;
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    function sendCopyToLauncher(idx) {
+      if (!state.lastStrategy) return;
+      const v = state.lastStrategy.ad_copy_variants[idx];
+      document.getElementById("m_name").value = `[AdQuantum] ${document.getElementById("b_product").value.slice(0, 45)}`;
+      document.getElementById("m_headline").value = v.headline;
+      document.getElementById("m_body").value = v.primary_text;
+      openView("launcher");
+      toast("Copy cargado en el Lanzador Meta Ads", "ok");
+    }
+
+    function sendPromptToStudio(idx) {
+      if (!state.lastStrategy) return;
+      document.getElementById("c_prompt").value = state.lastStrategy.image_prompts[idx];
+      document.getElementById("c_ratio").value = ["1:1", "4:5", "9:16"][idx % 3];
+      openView("creatives");
+      toast("Prompt enviado al Estudio Creativo", "ok");
+    }
+
+    /* ---------------- CREATIVE STUDIO ---------------- */
+    async function uploadReferenceImage(ev) {
+      const file = ev.target.files[0];
+      if (!file) return;
+      const fd = new FormData();
+      fd.append("file", file);
+      try {
+        const res = await apiFetch("/api/creatives/upload-reference", { method: "POST", body: fd });
+        state.referenceImageB64 = res.image_b64;
+        document.getElementById("refPreviewBox").innerHTML = `
+          <img class="thumb" src="data:image/${res.format.toLowerCase()};base64,${res.image_b64}" />
+          <div style="font-size:0.76rem; color:var(--muted); margin-top:4px;">${res.filename} (${res.width}x${res.height}, ${res.size_kb} KB)</div>
+          <button type="button" class="secondary" style="margin-top:8px;" onclick="useImageInLauncher(state.referenceImageB64)">Usar esta foto directa en Meta Launcher →</button>
+        `;
+        toast("Imagen de referencia cargada", "ok");
+      } catch (err) {
+        toast(err.message, "err");
+      }
+    }
+
+    async function generateSingleCreative() {
+      const prompt = document.getElementById("c_prompt").value.trim();
+      if (!prompt) return toast("Escribe un prompt primero", "warn");
+      const btn = document.getElementById("btnGenCreative");
+      const gal = document.getElementById("creativesGallery");
+      btn.disabled = true;
+      gal.textContent = "Generando creativo con IA...";
+      try {
+        const res = await apiFetch("/api/creatives/generate", {
+          method: "POST",
+          body: JSON.stringify({
+            image_prompts: [prompt],
+            reference_image_b64: state.referenceImageB64,
+            aspect_ratios: [document.getElementById("c_ratio").value],
+            provider: document.getElementById("c_provider").value,
+            niche: state.user?.niche || "general",
+          }),
+        });
+        const item = res.creatives[0];
+        if (item.status === "success") {
+          window._lastGeneratedB64 = item.image_b64;
+          gal.innerHTML = `
+            <div class="box">
+              <div class="between">
+                <strong>${item.aspect_ratio} · ${item.model}</strong>
+                <button class="primary" onclick="useImageInLauncher(window._lastGeneratedB64)">Usar en Lanzador Meta →</button>
+              </div>
+              <img src="data:image/jpeg;base64,${item.image_b64}" style="width:100%; border-radius:10px; margin-top:10px;" />
+            </div>
+          `;
+          toast("Creativo generado", "ok");
+        } else {
+          gal.innerHTML = `<div class="issue HIGH">${item.error}</div>`;
+        }
+      } catch (err) {
+        gal.innerHTML = `<div class="issue HIGH">${err.message}</div>`;
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    function useImageInLauncher(b64) {
+      state.launcherImageB64 = b64;
+      document.getElementById("launcherImgPreview").innerHTML = `<img class="thumb" src="data:image/jpeg;base64,${b64}" />`;
+      openView("launcher");
+      toast("Creativo listo en el Lanzador Meta Ads", "ok");
+    }
+
+    /* ---------------- META LAUNCHER ---------------- */
+    function toggleDestinationFields() {
+      const isWa = document.getElementById("m_dest_type").value === "WHATSAPP";
+      document.getElementById("m_wa_wrap").classList.toggle("hidden", !isWa);
+      document.getElementById("m_url_wrap").classList.toggle("hidden", isWa);
+    }
+
+    async function searchMetaCity() {
+      const q = document.getElementById("m_city_q").value.trim();
+      if (q.length < 2) return toast("Escribe al menos 2 letras", "warn");
+      try {
+        const res = await apiFetch(`/api/meta/cities?q=${encodeURIComponent(q)}&country=${state.user?.country || "MX"}`);
+        const wrap = document.getElementById("cityResults");
+        if (!res.cities?.length) {
+          wrap.innerHTML = `<span style="font-size:0.8rem; color:var(--muted);">Sin resultados para "${q}".</span>`;
+          return;
+        }
+        wrap.innerHTML = res.cities.map(c => `
+          <button type="button" class="secondary" onclick="selectCity('${c.key}', '${c.name}, ${c.region}')">
+            📍 ${c.name}, ${c.region}
+          </button>
+        `).join("");
+      } catch (err) {
+        toast(err.message, "err");
+      }
+    }
+
+    function selectCity(key, label) {
+      document.getElementById("m_city_key").value = key;
+      document.getElementById("m_city_label").value = `${label} (key ${key})`;
+      document.getElementById("cityResults").innerHTML = "";
+    }
+
+    async function loadLauncherImage(ev) {
+      const file = ev.target.files[0];
+      if (!file) return;
+      const fd = new FormData();
+      fd.append("file", file);
+      try {
+        const res = await apiFetch("/api/creatives/upload-reference", { method: "POST", body: fd });
+        state.launcherImageB64 = res.image_b64;
+        document.getElementById("launcherImgPreview").innerHTML = `<img class="thumb" src="data:image/${res.format.toLowerCase()};base64,${res.image_b64}" />`;
+        toast("Imagen lista para subir a Meta Ads", "ok");
+      } catch (err) {
+        toast(err.message, "err");
+      }
+    }
+
+    async function auditLauncherCopy() {
+      const box = document.getElementById("launcherStatus");
+      try {
+        const data = await apiFetch("/api/compliance/audit", {
+          method: "POST",
+          body: JSON.stringify({
+            niche: state.user?.niche || "general",
+            ad_copies: [document.getElementById("m_body").value],
+            headlines: [document.getElementById("m_headline").value],
+          }),
+        });
+        const cls = data.status === "APPROVED" ? "ok" : data.status === "BLOCKED" ? "danger" : "warn";
+        box.innerHTML = `
+          <span class="pill ${cls}">Compliance: ${data.status} · ${data.score}/100</span>
+          ${(data.issues || []).map(i => `<div class="issue ${i.severity}"><strong>[${i.policy}]</strong> ${i.message}<br/><em>${i.suggestion}</em></div>`).join("")}
+        `;
+      } catch (err) {
+        box.innerHTML = `<div class="issue HIGH">${err.message}</div>`;
+      }
+    }
+
+    async function launchMetaCampaign() {
+      const btn = document.getElementById("btnLaunchMeta");
+      const box = document.getElementById("launcherStatus");
+      btn.disabled = true;
+      box.textContent = "Creando Campaign → AdSet → Creative → Ad en Meta Ads (PAUSED)...";
+      try {
+        const isWa = document.getElementById("m_dest_type").value === "WHATSAPP";
+        const res = await apiFetch("/api/campaigns/meta/launch", {
+          method: "POST",
+          body: JSON.stringify({
+            name: document.getElementById("m_name").value,
+            budget_daily_usd: parseFloat(document.getElementById("m_budget").value || 50),
+            destination_type: isWa ? "WHATSAPP" : "WEBSITE",
+            whatsapp_phone_number: document.getElementById("m_wa_num").value || null,
+            destination_url: isWa ? "https://api.whatsapp.com/send" : document.getElementById("m_dest_url").value,
+            page_id: document.getElementById("m_page_id").value || null,
+            city_key: document.getElementById("m_city_key").value || null,
+            city_radius_km: parseInt(document.getElementById("m_radius").value || 20, 10),
+            headline: document.getElementById("m_headline").value,
+            body_text: document.getElementById("m_body").value,
+            image_b64: state.launcherImageB64,
+          }),
+        });
+        box.innerHTML = `
+          <span class="pill ok">✅ CAMPAÑA CREADA EN META ADS (PAUSED)</span>
+          <pre style="margin-top:10px;">${JSON.stringify(res, null, 2)}</pre>
+        `;
+        toast("Campaña creada en Meta Ads (PAUSED)", "ok");
+      } catch (err) {
+        box.innerHTML = `<div class="issue HIGH">${err.message}</div>`;
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    /* ---------------- FORECAST & COMPLIANCE ---------------- */
+    async function runForecast() {
+      const ticketVal = document.getElementById("f_ticket").value;
+      const payload = {
+        niche: document.getElementById("f_niche").value,
+        budget_daily_usd: parseFloat(document.getElementById("f_budget").value || 35),
+      };
+      if (ticketVal) payload.avg_ticket_usd = parseFloat(ticketVal);
+      const data = await apiFetch("/api/forecast/kpi", { method: "POST", body: JSON.stringify(payload) });
+      document.getElementById("forecastResult").innerHTML = `
+        <p style="font-size:0.86rem; margin-bottom:10px;"><strong>${data.executive_summary}</strong></p>
+        ${data.scenarios.map(sc => `
+          <div class="box">
+            <strong>${sc.scenario}</strong> · Leads: <strong>${sc.estimated_leads}</strong> (CPL $${sc.projected_cpl_usd}) · Clientes: <strong>${sc.estimated_customers}</strong> · ROAS: <strong>${sc.projected_roas}x</strong>
+          </div>
+        `).join("")}
+      `;
+    }
+
+    async function runCompliance() {
+      const data = await apiFetch("/api/compliance/audit", {
+        method: "POST",
+        body: JSON.stringify({
+          niche: document.getElementById("co_niche").value,
+          ad_copies: [document.getElementById("co_copy").value],
+        }),
+      });
+      const cls = data.status === "APPROVED" ? "ok" : data.status === "BLOCKED" ? "danger" : "warn";
+      document.getElementById("complianceResult").innerHTML = `
+        <span class="pill ${cls}">${data.status} · ${data.score}/100</span>
+        ${data.issues.map(i => `<div class="issue ${i.severity}"><strong>[${i.severity} · ${i.policy}]</strong> "${i.matched_text}"<br/>${i.message}<br/><em style="color:#93c5fd;">${i.suggestion}</em></div>`).join("")}
+      `;
+    }
+
+    /* ---------------- SETTINGS & AGENCY ---------------- */
+    async function saveOnboarding() {
+      try {
+        const res = await apiFetch("/api/clients/onboarding", {
+          method: "POST",
+          body: JSON.stringify({
+            business_name: document.getElementById("s_biz").value,
+            niche: document.getElementById("s_niche").value,
+            city: document.getElementById("s_city").value || "México",
+            country: "MX",
+            meta_ad_account_id: document.getElementById("s_meta_acc").value || null,
+            meta_page_id: document.getElementById("s_page_id").value || null,
+            whatsapp_number: document.getElementById("s_wa").value || null,
+            meta_instagram_id: document.getElementById("s_ig").value || null,
+            auto_verify_meta: document.getElementById("s_autoverify").checked,
+          }),
+        });
+        state.user = res.profile;
+        hydrateUserUI();
+        toast("Perfil y cuenta Meta guardados", "ok");
+      } catch (err) {
+        toast(err.message, "err");
+      }
+    }
+
+    function pickMetaAccount(accId) {
+      document.getElementById("s_meta_acc").value = accId;
+      toast(`Cuenta ${accId} seleccionada; haz clic en Guardar y Verificar`, "ok");
+    }
+
+    async function loadMetaAndAgency() {
+      const metaBox = document.getElementById("metaStatusBox");
+      const agBox = document.getElementById("agencyOverviewBox");
+      try {
+        const m = await apiFetch("/api/meta/status");
+        const accHtml = (m.ad_accounts || []).map(a => `
+          <div class="box between">
+            <div>
+              <strong>${a.name}</strong>
+              <div style="font-size:0.78rem; color:var(--muted);">${a.id} · ${a.currency} · status=${a.account_status}</div>
+            </div>
+            <button class="secondary" onclick="pickMetaAccount('${a.id}')">Vincular</button>
+          </div>
+        `).join("");
+        metaBox.innerHTML = `
+          <span class="pill ${m.ready_to_launch ? "ok" : "warn"}">${m.ready_to_launch ? "META ADS LISTO PARA LANZAR" : "META PENDIENTE"}</span>
+          <div style="margin-top:8px; font-size:0.8rem; color:var(--muted);">Cuentas detectadas en Business Manager (${(m.ad_accounts || []).length}):</div>
+          ${accHtml || "<p style='margin-top:8px;'>Sin cuentas asignadas.</p>"}
+        `;
+      } catch (err) {
+        metaBox.innerHTML = `<div class="issue">${err.message}</div>`;
+      }
+
+      try {
+        const ov = await apiFetch("/api/agency/overview");
+        agBox.innerHTML = `
+          <h3>Resumen Consolidado Virtuoso Growth Marketing</h3>
+          <div class="kpi-grid">
+            <div class="kpi"><div class="val">${ov.total_clients}</div><div class="lbl">Clientes</div></div>
+            <div class="kpi"><div class="val">${ov.active_campaigns}/${ov.total_campaigns}</div><div class="lbl">Campañas Activas</div></div>
+            <div class="kpi"><div class="val">${ov.total_leads}</div><div class="lbl">Leads Totales</div></div>
+          </div>
+        `;
+      } catch (err) {
+        agBox.innerHTML = "";
+      }
+    }
+
+    boot();
+  </script>
+</body>
+</html>
